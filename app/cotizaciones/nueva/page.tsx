@@ -7,6 +7,7 @@ import {
   Search, UserPlus, CheckCircle2, Pencil, Package,
 } from 'lucide-react'
 import { DashboardLayout } from '@/components/layout/DashboardLayout'
+import { useAuth } from '@/hooks/useAuth'
 import { quotationsApi } from '../api-cotizaciones'
 import {
   type QuotationFormItem, type QuotationPaymentTerm, type QuotationAdditionalInfo,
@@ -96,11 +97,18 @@ export default function NuevaCotizacionPage() {
   const [creditDays,     setCreditDays]     = useState('')
   const [seller,         setSeller]         = useState('')
   const [validUntil,     setValidUntil]     = useState('')
-  const [notes,          setNotes]          = useState('')
   const [paymentTerms,   setPaymentTerms]   = useState<QuotationPaymentTerm[]>([
     { medio: '01', valor: 0, plazo: '0', unidad_tiempo: 'dias' }
   ])
-  const [additionalInfo, setAdditionalInfo] = useState<QuotationAdditionalInfo[]>([])
+  // Información adicional: un único campo de texto (máx. 300 caracteres, límite del SRI)
+  const [additionalText, setAdditionalText] = useState('')
+
+  // Vendedor: por defecto el usuario que inició sesión (editable: nombre, ID o cédula)
+  const { user } = useAuth()
+  useEffect(() => {
+    if (user && !seller) setSeller(user.name || user.email || '')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user])
 
   // ── UI ────────────────────────────────────────────────────────────────────
   const [saving, setSaving] = useState(false)
@@ -438,9 +446,8 @@ export default function NuevaCotizacionPage() {
         ...totals,
         payment_terms:        paymentTerms,
         payment_method:       paymentTerms[0]?.medio || undefined,
-        notes:                notes || undefined,
         valid_until:          validUntil || undefined,
-        additional_info:      additionalInfo.length > 0 ? additionalInfo : undefined,
+        additional_info:      additionalText.trim() ? [{ label: 'Nota', value: additionalText.trim() }] : undefined,
         // El descuento de stock al convertir se deduce de items[].productId (backend)
       })
       router.push(`/cotizaciones/${q.id}`)
@@ -816,7 +823,7 @@ export default function NuevaCotizacionPage() {
                             value={item.detallesAdicionales || ''}
                             onChange={e => updateItem(item._id, 'detallesAdicionales', e.target.value)}
                             className="field w-36 text-xs"
-                            placeholder="Detalle opcional"
+                            placeholder="Detalle (solo PDF)"
                           />
                         </td>
 
@@ -984,7 +991,7 @@ export default function NuevaCotizacionPage() {
             </div>
             <div>
               <label className={LBL}>Vendedor</label>
-              <input type="text" value={seller} onChange={e => setSeller(e.target.value)} className="field w-full" placeholder="Nombre del vendedor" />
+              <input type="text" value={seller} onChange={e => setSeller(e.target.value)} className="field w-full" placeholder="Nombre, ID o cédula del vendedor" />
             </div>
             <div>
               <label className={LBL}>Válida hasta</label>
@@ -992,36 +999,16 @@ export default function NuevaCotizacionPage() {
             </div>
           </div>
 
-          {/* Notas */}
-          <div>
-            <label className={LBL}>Notas internas</label>
-            <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2}
-              className="field w-full resize-none" placeholder="Condiciones comerciales, observaciones..." />
-          </div>
-
           {/* Información adicional */}
-          <div className="space-y-2">
+          <div>
             <div className="flex items-center justify-between">
               <label className={LBL}>Información adicional</label>
-              <button onClick={() => setAdditionalInfo(prev => [...prev, { label: '', value: '' }])}
-                className="flex items-center gap-1 px-2 py-1 rounded-lg bg-edge-subtle border border-edge text-xs text-ink-secondary hover:text-ink-primary transition-all">
-                <Plus className="w-3 h-3" /> Agregar campo
-              </button>
+              <span className="text-[10px] text-ink-ghost font-mono">{additionalText.length}/300</span>
             </div>
-            {additionalInfo.map((ai, idx) => (
-              <div key={idx} className="flex items-center gap-2">
-                <input type="text" value={ai.label}
-                  onChange={e => setAdditionalInfo(prev => prev.map((a, i) => i === idx ? { ...a, label: e.target.value } : a))}
-                  className="field flex-1 text-sm" placeholder="Etiqueta (ej: Orden de compra)" />
-                <input type="text" value={ai.value}
-                  onChange={e => setAdditionalInfo(prev => prev.map((a, i) => i === idx ? { ...a, value: e.target.value } : a))}
-                  className="field flex-1 text-sm" placeholder="Valor" />
-                <button onClick={() => setAdditionalInfo(prev => prev.filter((_, i) => i !== idx))}
-                  className="p-1.5 rounded text-ink-ghost hover:text-red-500 hover:bg-red-500/10 transition-all">
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))}
+            <textarea value={additionalText} maxLength={300} rows={3}
+              onChange={e => setAdditionalText(e.target.value)}
+              className="field w-full resize-none"
+              placeholder="Se imprime en la factura y se envía al SRI (máx. 300 caracteres)" />
           </div>
         </div>
 

@@ -229,12 +229,6 @@ export default function CotizacionDetailPage() {
               {data.seller       && <InfoField label="Vendedor"             value={data.seller} />}
               {data.valid_until  && <InfoField label="Válida hasta"         value={fmtDate(data.valid_until)} />}
             </div>
-            {data.notes && (
-              <div className="mt-3 pt-3 border-t border-edge-subtle">
-                <p className="text-[10px] uppercase tracking-widest text-ink-tertiary font-semibold mb-1">Notas</p>
-                <p className="text-sm text-ink-secondary">{data.notes}</p>
-              </div>
-            )}
           </div>
         )}
 
