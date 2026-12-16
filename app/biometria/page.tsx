@@ -167,7 +167,7 @@ interface VerifyResult {
   score: number
   attemptsLeft: number
   blocked: boolean
-  geoLocation?: { country: string; province: string; city: string } | null
+  geoLocation?: { country: string; province: string; city: string; parish: string } | null
 }
 
 interface GeoCoords {
@@ -302,6 +302,16 @@ function VerificarTab() {
 } else {
         const left = json.data?.attemptsLeft ?? (attemptsLeft - 1)
         setAttemptsLeft(left)
+          // LOG DEMO — eliminar en producción
+        console.group('TRANSACCION BIOMETRICA FALLIDA')
+        console.log('Timestamp:       ', new Date().toISOString())
+        console.log('Cedula:          ', cedula)
+        console.log('Intentos left:   ', left)
+        console.log('Bloqueado:       ', json.data?.blocked ?? false)
+        console.log('Coordenadas:     ', geoCoords ? `${geoCoords.latitude}, ${geoCoords.longitude}` : 'N/A')
+        console.log('User Agent:      ', navigator.userAgent)
+        console.groupEnd()
+
         setState(left <= 1 ? 'last-attempt' : 'error')
       }
     } catch {
@@ -586,7 +596,7 @@ function VerificarTab() {
               <div className="mt-3 flex items-center justify-center gap-2 text-sm text-ink-secondary">
                 <MapPin className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
                 <span>
-                  {result.geoLocation.country} · {result.geoLocation.province} · {result.geoLocation.city}
+                  {result.geoLocation.country} · {result.geoLocation.province} · {result.geoLocation.city}  · {result.geoLocation.parish}
                 </span>
               </div>
             )}

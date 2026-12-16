@@ -120,7 +120,7 @@ export default function NuevaCotizacionPage() {
             <ChevronLeft className="w-4 h-4" />
           </button>
           <div>
-            <h1 className="text-lg font-bold text-ink-primary">Nueva cotización</h1>
+            <h1 className="text-lg font-bold text-ink-primary">Nueva prefactura</h1>
             <p className="text-sm text-ink-tertiary mt-0.5">El número se asigna automáticamente</p>
           </div>
         </div>
@@ -146,7 +146,7 @@ export default function NuevaCotizacionPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="text-[10px] uppercase tracking-widest text-ink-tertiary font-semibold mb-1.5 block">
-                Tipo de ID
+                Tipo de Documento (ID)
               </label>
               <select
                 value={buyerIdType}
