@@ -441,10 +441,7 @@ export default function NuevaCotizacionPage() {
         notes:                notes || undefined,
         valid_until:          validUntil || undefined,
         additional_info:      additionalInfo.length > 0 ? additionalInfo : undefined,
-        // FIX #2: pasar inventoryItems para descuento de stock al convertir
-        inventory_items: finalItems
-          .filter((i: any) => i.productId)
-          .map((i: any) => ({ productId: i.productId, quantity: i.cantidad })),
+        // El descuento de stock al convertir se deduce de items[].productId (backend)
       })
       router.push(`/cotizaciones/${q.id}`)
     } catch (e: any) {
