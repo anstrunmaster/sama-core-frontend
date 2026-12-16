@@ -217,7 +217,7 @@ export const PAYMENT_METHODS: { value: string; label: string }[] = [
   { value: '17', label: 'Transferencia bancaria' },
   { value: '16', label: 'Tarjeta de débito' },
   { value: '18', label: 'Tarjeta de crédito' },
-  { value: '20', label: 'Otros con utilización del sistema financiero' },
+  { value: '20', label: 'Cheque / otros con utilización del sistema financiero' },
 ]
 
 export const ID_TYPES: { value: string; label: string }[] = [
