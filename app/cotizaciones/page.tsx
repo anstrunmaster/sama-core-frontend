@@ -83,7 +83,7 @@ export default function CotizacionesPage() {
               className="flex items-center gap-2 px-3 py-2 rounded-lg bg-blue-500/10 border border-blue-500/20 text-sm font-semibold text-blue-600 dark:text-blue-400 hover:bg-blue-500/20 transition-all"
             >
               <Plus className="w-3.5 h-3.5" />
-              Nueva cotización
+              Nuevo Documento
             </Link>
           </div>
         </div>

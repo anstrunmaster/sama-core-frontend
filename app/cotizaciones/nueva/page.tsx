@@ -518,7 +518,7 @@ export default function NuevaCotizacionPage() {
             <ChevronLeft className="w-4 h-4" />
           </button>
           <div>
-            <h1 className="text-lg font-bold text-ink-primary">Nueva cotización</h1>
+            <h1 className="text-lg font-bold text-ink-primary">Nuevo Documento</h1>
             <p className="text-sm text-ink-tertiary mt-0.5">El número se asigna automáticamente</p>
           </div>
         </div>
@@ -625,7 +625,7 @@ export default function NuevaCotizacionPage() {
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                  <label className={LBL}>Tipo de ID</label>
+                  <label className={LBL}>Tipo de Documento (ID)</label>
                   <select value={newCustomer.identification_type} onChange={e => setNewCustomer(f => ({ ...f, identification_type: e.target.value }))} className="field w-full text-sm">
                     {ID_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
                   </select>
@@ -823,7 +823,7 @@ export default function NuevaCotizacionPage() {
                             value={item.detallesAdicionales || ''}
                             onChange={e => updateItem(item._id, 'detallesAdicionales', e.target.value)}
                             className="field w-36 text-xs"
-                            placeholder="Detalle (solo PDF)"
+                            placeholder="Detalle adicional..."
                           />
                         </td>
 
@@ -1008,7 +1008,7 @@ export default function NuevaCotizacionPage() {
             <textarea value={additionalText} maxLength={300} rows={3}
               onChange={e => setAdditionalText(e.target.value)}
               className="field w-full resize-none"
-              placeholder="Se imprime en la factura y se envía al SRI (máx. 300 caracteres)" />
+              placeholder="(máx. 300 caracteres)" />
           </div>
         </div>
 
