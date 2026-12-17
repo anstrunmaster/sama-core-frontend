@@ -125,7 +125,8 @@ export interface PaginatedQuotations {
 // ─── Form state ───────────────────────────────────────────────────────────────
 export interface QuotationFormItem extends QuotationItem {
   _id:     string
-  iva_pct: 0 | 5 | 15
+  /** codigoPorcentaje SRI del IVA (tabla 17): '4' = 15 %, '5' = 5 %, '0' = 0 %, '6' = no objeto, '7' = exento, etc. */
+  iva_code: string
 }
 
 export interface QuotationTotals {
@@ -175,18 +176,65 @@ export function calcTotals(items: QuotationFormItem[]): QuotationTotals {
   }
 }
 
-/** Construye el array de impuestos para un item */
-export function buildItemTaxes(baseImponible: number, iva_pct: 0 | 5 | 15): QuotationItemTax[] {
-  const codigo = '2'
-  const base   = round4(baseImponible)
+// ─── Catálogo de IVA (SRI, tabla de tarifas) ──────────────────────────────────
+export interface IvaOption { code: string; rate: number; label: string; name: string }
 
-  if (iva_pct === 0) {
-    return [{ codigo, codigoPorcentaje: '0', tarifa: '0', baseImponible: base, valor: 0 }]
+/**
+ * Tarifas de IVA vigentes para emitir. `code` es el codigoPorcentaje del XML.
+ * No se ofrecen 12 % (código 2) ni 14 % (código 3): ya no están vigentes. Si hiciera falta
+ * reabrirlos, basta agregarlos aquí (el PDF y el backend ya los soportan).
+ */
+export const IVA_OPTIONS: IvaOption[] = [
+  { code: '4',  rate: 15, label: '15%',        name: '15 %' },
+  { code: '10', rate: 13, label: '13%',        name: '13 %' },
+  { code: '8',  rate: 8,  label: '8% turismo', name: '8 % (turismo)' },
+  { code: '5',  rate: 5,  label: '5%',         name: '5 %' },
+  { code: '0',  rate: 0,  label: '0%',         name: '0 %' },
+  { code: '6',  rate: 0,  label: 'No objeto',  name: 'No objeto de IVA' },
+  { code: '7',  rate: 0,  label: 'Exento',     name: 'Exento de IVA' },
+]
+/** Cotizaciones antiguas pueden traer 12 % / 14 %. */
+const IVA_LEGACY: Record<string, { rate: number; name: string }> = {
+  '2': { rate: 12, name: '12 %' },
+  '3': { rate: 14, name: '14 %' },
+}
+
+export function ivaRate(code: string): number {
+  return IVA_OPTIONS.find(o => o.code === code)?.rate ?? IVA_LEGACY[code]?.rate ?? 0
+}
+export function ivaName(code: string): string {
+  return IVA_OPTIONS.find(o => o.code === code)?.name ?? IVA_LEGACY[code]?.name ?? `IVA (cód. ${code})`
+}
+
+/** Construye el array de impuestos para un item */
+export function buildItemTaxes(baseImponible: number, iva_code: string): QuotationItemTax[] {
+  const base  = round4(baseImponible)
+  const rate  = ivaRate(iva_code)
+  return [{
+    codigo: '2',
+    codigoPorcentaje: iva_code,
+    tarifa: String(rate),
+    baseImponible: base,
+    valor: round4(base * rate / 100),
+  }]
+}
+
+export interface TaxGroup { code: string; name: string; rate: number; base: number; valor: number }
+
+/** Agrupa el IVA de los ítems por codigoPorcentaje (base imponible y valor). */
+export function taxBreakdown(items: { impuestos?: QuotationItemTax[] }[]): TaxGroup[] {
+  const map = new Map<string, TaxGroup>()
+  for (const it of items) {
+    for (const t of it.impuestos ?? []) {
+      if (String(t.codigo) !== '2') continue
+      const code = String(t.codigoPorcentaje)
+      const g = map.get(code) ?? { code, name: ivaName(code), rate: ivaRate(code), base: 0, valor: 0 }
+      g.base  = round4(g.base  + Number(t.baseImponible || 0))
+      g.valor = round4(g.valor + Number(t.valor || 0))
+      map.set(code, g)
+    }
   }
-  if (iva_pct === 5) {
-    return [{ codigo, codigoPorcentaje: '5', tarifa: '5', baseImponible: base, valor: round4(base * 0.05) }]
-  }
-  return [{ codigo, codigoPorcentaje: '4', tarifa: '15', baseImponible: base, valor: round4(base * 0.15) }]
+  return [...map.values()]
 }
 
 /** Redondeo a 4 decimales para cálculos internos */
@@ -207,7 +255,7 @@ export const EMPTY_ITEM = (): QuotationFormItem => ({
   cantidad:         1,
   precioUnitario:   0,
   descuento:        0,
-  iva_pct:          15,
+  iva_code:         '4',
   impuestos:        [],
 })
 

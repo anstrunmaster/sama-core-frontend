@@ -10,7 +10,7 @@ import { DashboardLayout } from '@/components/layout/DashboardLayout'
 import { quotationsApi } from '../api-cotizaciones'
 import {
   type Quotation, type QuotationPaymentTerm, type QuotationAdditionalInfo,
-  STATUS_CONFIG, fmtMoney, fmtDate, PAYMENT_METHODS,
+  STATUS_CONFIG, fmtMoney, fmtDate, PAYMENT_METHODS, ivaName, taxBreakdown,
 } from '../types-cotizaciones'
 
 export default function CotizacionDetailPage() {
@@ -249,9 +249,8 @@ export default function CotizacionDetailPage() {
               <tbody>
                 {items.map((item: any, i: number) => {
                   const tax    = item.impuestos?.[0]
-                  const tarifa = parseInt(tax?.tarifa ?? '0')
                   const base   = item.cantidad * item.precioUnitario - item.descuento
-                  const ivaVal = base * (tarifa / 100)
+                  const ivaVal = Number(tax?.valor ?? 0)
                   const sub    = base + ivaVal
                   return (
                     <tr key={i} className="border-b border-edge-subtle last:border-0">
@@ -267,7 +266,7 @@ export default function CotizacionDetailPage() {
                       <td className="px-4 py-3 font-mono text-sm text-ink-secondary tabular-nums">
                         {item.descuento > 0 ? fmtMoney(item.descuento) : <span className="text-ink-ghost">—</span>}
                       </td>
-                      <td className="px-4 py-3 text-sm text-ink-tertiary">{tarifa}%</td>
+                      <td className="px-4 py-3 text-sm text-ink-tertiary">{tax ? ivaName(String(tax.codigoPorcentaje)) : '—'}</td>
                       <td className="px-4 py-3 font-mono text-sm font-semibold text-ink-primary tabular-nums">{fmtMoney(sub)}</td>
                     </tr>
                   )
@@ -284,10 +283,18 @@ export default function CotizacionDetailPage() {
                     <td className="px-4 py-2 font-mono text-sm text-red-600 dark:text-red-400 tabular-nums">-{fmtMoney(data.discount_total)}</td>
                   </tr>
                 )}
-                <tr>
-                  <td colSpan={6} className="px-4 py-2 text-right text-[10px] font-semibold uppercase tracking-widest text-ink-tertiary">IVA</td>
-                  <td className="px-4 py-2 font-mono text-sm text-ink-primary tabular-nums">{fmtMoney(data.tax_total)}</td>
-                </tr>
+                {taxBreakdown(items).map(g => (
+                  <tr key={`b-${g.code}`}>
+                    <td colSpan={6} className="px-4 py-2 text-right text-[10px] font-semibold uppercase tracking-widest text-ink-tertiary">Subtotal {g.name}</td>
+                    <td className="px-4 py-2 font-mono text-sm text-ink-primary tabular-nums">{fmtMoney(g.base)}</td>
+                  </tr>
+                ))}
+                {taxBreakdown(items).filter(g => g.rate > 0).map(g => (
+                  <tr key={`v-${g.code}`}>
+                    <td colSpan={6} className="px-4 py-2 text-right text-[10px] font-semibold uppercase tracking-widest text-ink-tertiary">IVA {g.name}</td>
+                    <td className="px-4 py-2 font-mono text-sm text-ink-primary tabular-nums">{fmtMoney(g.valor)}</td>
+                  </tr>
+                ))}
                 <tr>
                   <td colSpan={6} className="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-widest text-ink-primary">Total</td>
                   <td className="px-4 py-3 font-mono text-base font-bold text-ink-primary tabular-nums">{fmtMoney(data.total)}</td>

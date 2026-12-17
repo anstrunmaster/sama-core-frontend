@@ -13,6 +13,7 @@ import {
   type QuotationFormItem, type QuotationPaymentTerm, type QuotationAdditionalInfo,
   EMPTY_ITEM, PAYMENT_METHODS, ID_TYPES, TIME_UNITS,
   buildItemTaxes, calcTotals, fmtMoney, round4,
+  IVA_OPTIONS, ivaRate, ivaName, taxBreakdown,
 } from '../types-cotizaciones'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://d16rb4jhhui7p6.cloudfront.net/api/v1'
@@ -36,12 +37,6 @@ interface InventoryProduct {
   price: number
   stock: number
 }
-
-const IVA_OPTIONS = [
-  { value: 15, label: '15%' },
-  { value: 5,  label: '5%'  },
-  { value: 0,  label: '0%'  },
-]
 
 const LBL = 'text-[10px] uppercase tracking-widest text-ink-tertiary font-semibold mb-1.5 block'
 
@@ -361,7 +356,7 @@ export default function NuevaCotizacionPage() {
         precioUnitario:  product.price,
         productId:       product.id,
         stock:           product.stock,
-        impuestos:       buildItemTaxes(Math.max(0, base), item.iva_pct),
+        impuestos:       buildItemTaxes(Math.max(0, base), item.iva_code),
       }
     }))
     // Cerrar ambos dropdowns del ítem
@@ -374,9 +369,9 @@ export default function NuevaCotizacionPage() {
     setItems(prev => prev.map(item => {
       if (item._id !== id) return item
       const updated = { ...item, [field]: value }
-      if (['cantidad', 'precioUnitario', 'descuento', 'iva_pct'].includes(field)) {
+      if (['cantidad', 'precioUnitario', 'descuento', 'iva_code'].includes(field)) {
         const base = round4(updated.cantidad * updated.precioUnitario - updated.descuento)
-        updated.impuestos = buildItemTaxes(Math.max(0, base), updated.iva_pct)
+        updated.impuestos = buildItemTaxes(Math.max(0, base), updated.iva_code)
       }
       return updated
     }))
@@ -389,6 +384,7 @@ export default function NuevaCotizacionPage() {
     setPaymentTerms(prev => prev.filter((_, i) => i !== idx))
 
   const totals = calcTotals(items)
+  const taxGroups = taxBreakdown(items)
 
   useEffect(() => {
     if (paymentTerms.length === 1)
@@ -422,8 +418,8 @@ export default function NuevaCotizacionPage() {
 
     const finalItems = items.map(item => {
       const base = round4(item.cantidad * item.precioUnitario - item.descuento)
-      const { _id, iva_pct, stock, ...rest } = item
-      return { ...rest, impuestos: buildItemTaxes(Math.max(0, base), iva_pct) }
+      const { _id, iva_code, stock, ...rest } = item
+      return { ...rest, impuestos: buildItemTaxes(Math.max(0, base), iva_code) }
     })
 
     setSaving(true)
@@ -753,7 +749,7 @@ export default function NuevaCotizacionPage() {
               <tbody>
                 {items.map(item => {
                   const base        = round4(item.cantidad * item.precioUnitario - item.descuento)
-                  const ivaVal      = round4(Math.max(0, base) * (item.iva_pct / 100))
+                  const ivaVal      = round4(Math.max(0, base) * ivaRate(item.iva_code) / 100)
                   const subtotal    = round4(Math.max(0, base) + ivaVal)
                   const hasLowStock = item.productId && item.stock !== undefined && item.cantidad > item.stock
                   const descKey     = `desc_${item._id}`
@@ -843,10 +839,10 @@ export default function NuevaCotizacionPage() {
                             className="field w-24 text-right" />
                         </td>
                         <td className="px-3 py-2 align-top">
-                          <select value={item.iva_pct}
-                            onChange={e => updateItem(item._id, 'iva_pct', parseInt(e.target.value) as 0 | 5 | 15)}
-                            className="field w-20">
-                            {IVA_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                          <select value={item.iva_code}
+                            onChange={e => updateItem(item._id, 'iva_code', e.target.value)}
+                            className="field w-28">
+                            {IVA_OPTIONS.map(o => <option key={o.code} value={o.code}>{o.label}</option>)}
                           </select>
                         </td>
                         <td className="px-3 py-2 text-right font-mono text-sm font-semibold text-ink-primary tabular-nums whitespace-nowrap align-top pt-3">
@@ -884,21 +880,29 @@ export default function NuevaCotizacionPage() {
           {/* Totales */}
           <div className="border-t border-edge-subtle bg-surface-raised px-5 py-4">
             <div className="flex justify-end">
-              <div className="space-y-1.5 min-w-[220px]">
-                <div className="flex justify-between text-sm">
-                  <span className="text-ink-tertiary">Subtotal</span>
+              <div className="space-y-1.5 min-w-[260px]">
+                <div className="flex justify-between text-sm font-semibold">
+                  <span className="text-ink-secondary">Subtotal sin impuestos</span>
                   <span className="font-mono text-ink-primary">{fmtMoney(totals.subtotal)}</span>
                 </div>
-                {totals.discount_total > 0 && (
-                  <div className="flex justify-between text-sm">
-                    <span className="text-ink-tertiary">Descuento</span>
-                    <span className="font-mono text-red-600 dark:text-red-400">-{fmtMoney(totals.discount_total)}</span>
+                {/* Subtotales por tarifa (siempre 15 %, 5 %, 0 % y no objeto; el resto solo si se usa) */}
+                {Array.from(new Set(['4', '5', '0', '6', ...taxGroups.map(g => g.code)])).map(code => (
+                  <div key={`sub-${code}`} className="flex justify-between text-sm">
+                    <span className="text-ink-tertiary">Subtotal {ivaName(code)}</span>
+                    <span className="font-mono text-ink-primary">{fmtMoney(taxGroups.find(g => g.code === code)?.base ?? 0)}</span>
                   </div>
-                )}
+                ))}
                 <div className="flex justify-between text-sm">
-                  <span className="text-ink-tertiary">IVA</span>
-                  <span className="font-mono text-ink-primary">{fmtMoney(totals.tax_total)}</span>
+                  <span className="text-ink-tertiary">Descuentos</span>
+                  <span className="font-mono text-ink-primary">{fmtMoney(totals.discount_total)}</span>
                 </div>
+                {/* IVA por tarifa (siempre 15 % y 5 %; el resto solo si se usa y cobra IVA) */}
+                {Array.from(new Set(['4', '5', ...taxGroups.filter(g => g.rate > 0).map(g => g.code)])).map(code => (
+                  <div key={`iva-${code}`} className="flex justify-between text-sm">
+                    <span className="text-ink-tertiary">IVA {ivaName(code)}</span>
+                    <span className="font-mono text-ink-primary">{fmtMoney(taxGroups.find(g => g.code === code)?.valor ?? 0)}</span>
+                  </div>
+                ))}
                 <div className="flex justify-between text-sm font-bold border-t border-edge-subtle pt-1.5">
                   <span className="text-ink-primary">Total</span>
                   <span className="font-mono text-ink-primary text-base">{fmtMoney(totals.total)}</span>
