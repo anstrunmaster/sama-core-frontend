@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 
 interface ModalProps {
   open: boolean; onClose: () => void
-  title: string; description?: string
+  title?: string; description?: string
   children: React.ReactNode; size?: 'sm' | 'md' | 'lg'
 }
 

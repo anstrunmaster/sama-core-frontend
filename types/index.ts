@@ -1,5 +1,5 @@
 // ── Primitives ────────────────────────────────────────────────────────────────
-export type UserRole   = 'SUPER_ADMIN' | 'ADMIN' | 'USER' | 'VIEWER'
+export type UserRole   = 'SUPER_ADMIN' | 'ADMIN' | 'MANAGER' | 'OPERATOR' | 'ACCOUNTANT' | 'USER' | 'VIEWER'
 export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'PENDING_VERIFICATION'
 export type Plan       = 'BASIC' | 'PREMIUM' | 'ENTERPRISE'
 
@@ -13,6 +13,8 @@ export interface AuthUser {
   role:          UserRole
   tenantId:      string
   tenantName:    string
+  /** RUC del tenant, si la sesión lo trae (se usa para el calendario de vencimientos). */
+  ruc?:          string
   plan:          Plan
   securityLevel: number
   sessionId:     string

@@ -48,7 +48,6 @@ export default function WarehousesPage() {
     try {
       const res  = await fetch(`${API_URL}/warehouses`, {
         credentials: 'include',
-          credentials: 'include',
       })
       const data = await res.json()
       const payload = data.data ?? data

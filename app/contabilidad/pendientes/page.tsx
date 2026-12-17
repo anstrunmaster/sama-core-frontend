@@ -7,12 +7,11 @@ import {
 } from 'lucide-react'
 import { DashboardLayout } from '@/components/layout/DashboardLayout'
 import SriSyncModal from '@/components/modals/SriSyncModal'
-import { pendingApi, sriApi } from '../api-4c'
+import { pendingApi, sriApi, type SriDocument } from '../api-4c'
 import {
   type PendingDocument,
   type PendingSummary,
   type BatchResult,
-  type SriDocument,
   fmtMoney,
   fmtDateShort,
 } from '../types-4c'

@@ -18,7 +18,7 @@ const statusBadge: Record<UserStatus, 'green' | 'red' | 'amber' | 'muted'> = {
   ACTIVE: 'green', INACTIVE: 'red', SUSPENDED: 'amber', PENDING_VERIFICATION: 'muted',
 }
 const roleBadge: Record<UserRole, 'purple' | 'blue' | 'muted' | 'muted'> = {
-  SUPER_ADMIN: 'purple', ADMIN: 'blue', USER: 'muted', VIEWER: 'muted',
+  SUPER_ADMIN: 'purple', ADMIN: 'blue', MANAGER: 'blue', OPERATOR: 'muted', ACCOUNTANT: 'blue', USER: 'muted', VIEWER: 'muted',
 }
 export default function UsersPage() {
   const [search, setSearch]       = useState('')

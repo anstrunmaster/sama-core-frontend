@@ -260,12 +260,17 @@ export const EMPTY_ITEM = (): QuotationFormItem => ({
 })
 
 export const PAYMENT_METHODS: { value: string; label: string }[] = [
-  { value: '01', label: 'Efectivo' },
-  { value: '19', label: 'Crédito' },
-  { value: '17', label: 'Transferencia bancaria' },
+  // Códigos y nombres de la tabla de formas de pago del SRI. Transferencia y cheque
+  // no tienen código propio: van en el 20. Una venta a crédito usa la forma de pago
+  // real más el plazo (Plazo / Tiempo), no un código aparte.
+  { value: '01', label: 'Sin utilización del sistema financiero (efectivo)' },
+  { value: '20', label: 'Otros con utilización del sistema financiero (transferencia, cheque)' },
   { value: '16', label: 'Tarjeta de débito' },
-  { value: '18', label: 'Tarjeta de crédito' },
-  { value: '20', label: 'Cheque / otros con utilización del sistema financiero' },
+  { value: '19', label: 'Tarjeta de crédito' },
+  { value: '18', label: 'Tarjeta de prepago' },
+  { value: '17', label: 'Dinero electrónico' },
+  { value: '15', label: 'Compensación de deudas' },
+  { value: '21', label: 'Endoso de títulos' },
 ]
 
 export const ID_TYPES: { value: string; label: string }[] = [

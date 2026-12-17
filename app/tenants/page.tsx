@@ -258,8 +258,6 @@ export default function TenantsPage() {
         method:  'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify({ sequential: val }),
       })
       const json = await res.json()
@@ -293,8 +291,6 @@ export default function TenantsPage() {
         method,
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(branchForm),
       })
       const json = await res.json()
@@ -316,7 +312,6 @@ export default function TenantsPage() {
       const res  = await fetch(`${API_URL}/branches/${branchId}`, {
         method:  'DELETE',
         credentials: 'include',
-          credentials: 'include',
       })
       const json = await res.json()
       if (json.success) { loadBranches() }

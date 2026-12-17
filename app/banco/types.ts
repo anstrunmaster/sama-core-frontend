@@ -22,6 +22,7 @@ export interface BankAccount {
   current_balance: string
   is_active: boolean
   notes: string | null
+  accounting_account_id?: string | null
   created_at: string
   updated_at: string
 }
