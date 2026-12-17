@@ -3,7 +3,7 @@ import { useEffect, useState, useCallback } from 'react'
 import {
     Plus, Search, ArrowDownLeft, ArrowUpRight, Check, EyeOff,
   Clock, Trash2, MoreVertical, AlertCircle, RefreshCw, ChevronDown, ChevronUp,
-  Pencil, X, Save, Wallet,
+  Pencil, X, Save, Wallet, Download,
 } from 'lucide-react'
 import { bankApi, fmtMoney, fmtDate } from '../api'
 import {
@@ -488,7 +488,18 @@ const saveEditLine = async () => {
                                     </span>
                                   </div>
                                   <div className="divide-y divide-amber-500/10">
+                                    {adv.number && <DetailRow label="N.º de anticipo" value={adv.number} mono />}
                                     <DetailRow label="Contraparte" value={adv.counterpart_name} />
+                                    {adv.payment_method && (
+                                      <DetailRow
+                                        label="Forma de pago"
+                                        value={({ TRANSFER: 'Transferencia', CASH: 'Efectivo', CHECK: 'Cheque', CARD: 'Tarjeta', DEPOSIT: 'Depósito bancario', OTHER: 'Otro' } as Record<string, string>)[adv.payment_method] ?? adv.payment_method}
+                                      />
+                                    )}
+                                    {adv.reference && <DetailRow label="Referencia" value={adv.reference} mono />}
+                                    {adv.concept && <DetailRow label="Concepto" value={adv.concept} />}
+                                    {adv.quotation_number && <DetailRow label="Cotización" value={adv.quotation_number} mono />}
+                                    {adv.agreed_total != null && <DetailRow label="Total pactado" value={fmtMoney(adv.agreed_total)} />}
                                     <DetailRow label="Monto original" value={fmtMoney(adv.original_amount)} />
                                     <DetailRow label="Monto aplicado" value={fmtMoney(adv.applied_amount)} />
                                     <DetailRow label="Saldo disponible" value={fmtMoney(available)} />
@@ -499,6 +510,24 @@ const saveEditLine = async () => {
                                     />
                                     {adv.notes && <DetailRow label="Notas" value={adv.notes} />}
                                   </div>
+                                  {adv.status !== 'CANCELLED' && (
+                                    <div className="px-4 py-2.5 border-t border-amber-500/10">
+                                      <button
+                                        onClick={async () => {
+                                          try {
+                                            const blob = await bankApi.advanceReceiptPdf(adv.id)
+                                            const url = URL.createObjectURL(blob)
+                                            const a = document.createElement('a')
+                                            a.href = url; a.download = `recibo-anticipo-${adv.number || 'ANT'}.pdf`; a.click()
+                                            setTimeout(() => URL.revokeObjectURL(url), 60_000)
+                                          } catch { alert('No se pudo generar el recibo') }
+                                        }}
+                                        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 text-xs font-medium hover:bg-amber-500/20 transition-all"
+                                      >
+                                        <Download className="w-3 h-3" /> Recibo PDF
+                                      </button>
+                                    </div>
+                                  )}
                                 </div>
                               )
                             })()}

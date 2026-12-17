@@ -1,6 +1,6 @@
 'use client'
-import { useState } from 'react'
-import { X, Wallet, Loader2 } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { X, Wallet, Loader2, Download, FileText, CheckCircle2 } from 'lucide-react'
 import { bankApi } from '../api'
 import { type BankAccount } from '../types'
 
@@ -11,50 +11,125 @@ interface Props {
   onSaved: () => void
 }
 
+interface Party { id: string; name: string; identification: string }
+interface QuotationOpt { id: string; number: string; total: number; customer_id: string | null; status: string }
+
 const LBL = 'text-[10px] uppercase tracking-widest text-ink-tertiary font-semibold mb-1.5 block'
 
+const METHODS = [
+  { value: 'TRANSFER', label: 'Transferencia' },
+  { value: 'CASH',     label: 'Efectivo' },
+  { value: 'CHECK',    label: 'Cheque' },
+  { value: 'CARD',     label: 'Tarjeta' },
+  { value: 'DEPOSIT',  label: 'Depósito bancario' },
+  { value: 'OTHER',    label: 'Otro' },
+]
+
+const money = (n: number) => `$${(Number.isFinite(n) ? n : 0).toFixed(2)}`
+const asList = (r: any): any[] => (Array.isArray(r) ? r : Array.isArray(r?.data) ? r.data : [])
+
 export function BankAdvanceModal({ open, onClose, accounts, onSaved }: Props) {
+  const today = () => new Date().toISOString().slice(0, 10)
   const [type, setType]                   = useState<'CUSTOMER' | 'SUPPLIER'>('CUSTOMER')
   const [bankAccountId, setBankAccountId] = useState('')
   const [amount, setAmount]               = useState('')
-  const [movementDate, setMovementDate]   = useState(new Date().toISOString().slice(0, 10))
-  const [counterpartName, setCounterpartName] = useState('')
-  const [notes, setNotes]                 = useState('')
+  const [movementDate, setMovementDate]   = useState(today())
+  const [method, setMethod]               = useState('TRANSFER')
+  const [reference, setReference]         = useState('')
+  const [concept, setConcept]             = useState('')
+  const [agreedTotal, setAgreedTotal]     = useState('')
+  const [quotationId, setQuotationId]     = useState('')
+  const [party, setParty]                 = useState<Party | null>(null)
+  const [partyQuery, setPartyQuery]       = useState('')
+  const [partyOpen, setPartyOpen]         = useState(false)
+  const [customers, setCustomers]         = useState<Party[]>([])
+  const [suppliers, setSuppliers]         = useState<Party[]>([])
+  const [quotations, setQuotations]       = useState<QuotationOpt[]>([])
+  const [nextNumber, setNextNumber]       = useState('')
   const [saving, setSaving]               = useState(false)
   const [error, setError]                 = useState('')
+  const [saved, setSaved]                 = useState<{ id: string; number: string } | null>(null)
+  const [pdfBusy, setPdfBusy]             = useState<'view' | 'download' | null>(null)
+
+  // Cargar catálogos y el próximo número al abrir
+  useEffect(() => {
+    if (!open) return
+    bankApi.nextAdvanceNumber().then(r => setNextNumber(r?.number ?? '')).catch(() => setNextNumber(''))
+    bankApi.listCustomersForAdvance()
+      .then(r => setCustomers(asList(r).map((c: any) => ({ id: c.id, name: c.name, identification: c.identification }))))
+      .catch(() => setCustomers([]))
+    bankApi.listSuppliersForAdvance()
+      .then(r => setSuppliers(asList(r).map((s: any) => ({ id: s.id, name: s.legal_name, identification: s.identification }))))
+      .catch(() => setSuppliers([]))
+    bankApi.listQuotationsForAdvance()
+      .then(r => setQuotations(asList(r).map((q: any) => ({
+        id: q.id, number: q.number, total: Number(q.total), customer_id: q.customer_id ?? q.customer?.id ?? null, status: q.status,
+      }))))
+      .catch(() => setQuotations([]))
+  }, [open])
 
   const reset = () => {
-    setType('CUSTOMER')
-    setBankAccountId('')
-    setAmount('')
-    setMovementDate(new Date().toISOString().slice(0, 10))
-    setCounterpartName('')
-    setNotes('')
-    setError('')
+    setType('CUSTOMER'); setBankAccountId(''); setAmount(''); setMovementDate(today())
+    setMethod('TRANSFER'); setReference(''); setConcept(''); setAgreedTotal(''); setQuotationId('')
+    setParty(null); setPartyQuery(''); setPartyOpen(false); setError(''); setSaved(null); setPdfBusy(null)
+  }
+  const handleClose = () => { reset(); onClose() }
+
+  const isCustomer = type === 'CUSTOMER'
+  const isCash = method === 'CASH'
+
+  const matches = useMemo(() => {
+    const q = partyQuery.trim().toLowerCase()
+    const list = isCustomer ? customers : suppliers
+    return (q ? list.filter(p => p.name.toLowerCase().includes(q) || p.identification.includes(q)) : list).slice(0, 8)
+  }, [partyQuery, isCustomer, customers, suppliers])
+
+  const openQuotations = useMemo(
+    () => quotations.filter(q => q.customer_id === party?.id && !['INVOICED', 'REJECTED', 'EXPIRED'].includes(q.status)),
+    [quotations, party],
+  )
+
+  const amt = parseFloat(amount) || 0
+  const agreed = parseFloat(agreedTotal) || 0
+  const pending = agreed > 0 ? Math.max(0, agreed - amt) : null
+
+  const pickQuotation = (id: string) => {
+    setQuotationId(id)
+    const q = quotations.find(x => x.id === id)
+    if (q) setAgreedTotal(q.total.toFixed(2))
   }
 
-  const handleClose = () => { reset(); onClose() }
+  const changeType = (t: 'CUSTOMER' | 'SUPPLIER') => {
+    setType(t); setParty(null); setPartyQuery(''); setQuotationId('')
+  }
 
   const handleSave = async () => {
     setError('')
+    if (!party)               { setError(isCustomer ? 'Selecciona el cliente de la lista' : 'Selecciona el proveedor de la lista'); return }
     if (!bankAccountId)       { setError('Selecciona una cuenta bancaria'); return }
-    if (!counterpartName.trim()) { setError('Ingresa el nombre del cliente o proveedor'); return }
-    const amt = parseFloat(amount)
     if (!amt || amt <= 0)     { setError('El monto debe ser mayor a 0'); return }
     if (!movementDate)        { setError('Selecciona una fecha'); return }
+    if (!isCash && !reference.trim()) { setError('Ingresa el N.º de referencia (transferencia, cheque o lote)'); return }
+    if (agreed > 0 && amt > agreed)   { setError('El anticipo no puede superar el total pactado'); return }
 
     setSaving(true)
     try {
-      await bankApi.createAdvance({
+      const r = await bankApi.createAdvance({
         type,
-        bank_account_id:  bankAccountId,
-        amount:           amt,
-        movement_date:    movementDate,
-        counterpart_name: counterpartName.trim(),
-        notes:            notes.trim() || undefined,
+        bank_account_id: bankAccountId,
+        amount:          amt,
+        movement_date:   movementDate,
+        counterpart_name: party.name,
+        ...(isCustomer ? { customer_id: party.id } : { supplier_id: party.id }),
+        payment_method:  method,
+        reference:       isCash ? undefined : reference.trim(),
+        concept:         concept.trim() || undefined,
+        quotation_id:    isCustomer && quotationId ? quotationId : undefined,
+        agreed_total:    agreed > 0 ? agreed : undefined,
       })
+      const adv = r?.advance ?? r?.data?.advance
+      setSaved({ id: adv?.id, number: adv?.number ?? '' })
       onSaved()
-      handleClose()
     } catch (e: any) {
       setError(e.message || 'Error al registrar el anticipo')
     } finally {
@@ -62,15 +137,33 @@ export function BankAdvanceModal({ open, onClose, accounts, onSaved }: Props) {
     }
   }
 
+  const receipt = async (mode: 'view' | 'download') => {
+    if (!saved?.id) return
+    setPdfBusy(mode)
+    try {
+      const blob = await bankApi.advanceReceiptPdf(saved.id)
+      const url = URL.createObjectURL(blob)
+      if (mode === 'view') {
+        window.open(url, '_blank')
+      } else {
+        const a = document.createElement('a')
+        a.href = url; a.download = `recibo-anticipo-${saved.number || 'ANT'}.pdf`; a.click()
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    } catch (e: any) {
+      setError(e.message || 'No se pudo generar el recibo')
+    } finally {
+      setPdfBusy(null)
+    }
+  }
+
   if (!open) return null
 
-  const isCustomer = type === 'CUSTOMER'
-
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50">
-      <div className="card-raised w-full max-w-md mx-4 p-6 shadow-2xl">
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 overflow-y-auto py-6">
+      <div className="card-raised w-full max-w-lg mx-4 p-6 shadow-2xl my-auto">
         {/* Header */}
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center justify-between mb-5">
           <div className="flex items-center gap-2">
             <Wallet className="w-4 h-4 text-amber-500" />
             <h3 className="text-base font-bold text-ink-primary">Registrar anticipo</h3>
@@ -80,115 +173,193 @@ export function BankAdvanceModal({ open, onClose, accounts, onSaved }: Props) {
           </button>
         </div>
 
-        <div className="space-y-4">
-
-          {/* Tipo de anticipo */}
-          <div>
-            <label className={LBL}>Tipo de anticipo</label>
-            <div className="grid grid-cols-2 gap-2">
-              {[
-                { value: 'CUSTOMER', label: '📥 De cliente', sub: 'Entra dinero' },
-                { value: 'SUPPLIER', label: '📤 A proveedor', sub: 'Sale dinero' },
-              ].map(o => (
-                <button key={o.value} onClick={() => setType(o.value as any)}
-                  className={`py-3 px-3 rounded-xl text-left transition-all border ${
-                    type === o.value
-                      ? 'bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400'
-                      : 'bg-edge-subtle border-edge text-ink-tertiary hover:text-ink-primary'
-                  }`}>
-                  <p className="text-xs font-semibold">{o.label}</p>
-                  <p className="text-[10px] opacity-70 mt-0.5">{o.sub}</p>
-                </button>
-              ))}
+        {saved ? (
+          /* ── Anticipo registrado ───────────────────────────────────── */
+          <div className="space-y-4">
+            <div className="flex flex-col items-center text-center py-2">
+              <CheckCircle2 className="w-10 h-10 text-emerald-500 mb-2" />
+              <p className="text-sm font-semibold text-ink-primary">Anticipo registrado</p>
+              <p className="font-mono text-lg font-bold text-amber-600 dark:text-amber-400 mt-1">{saved.number}</p>
+              <p className="text-xs text-ink-tertiary mt-1">Ya puedes entregar el recibo a {isCustomer ? 'tu cliente' : 'tu proveedor'}.</p>
             </div>
-          </div>
-
-          {/* Cuenta bancaria */}
-          <div>
-            <label className={LBL}>Cuenta bancaria *</label>
-            <select value={bankAccountId} onChange={e => setBankAccountId(e.target.value)} className="field w-full">
-              <option value="">Seleccionar cuenta...</option>
-              {accounts.map(a => (
-                <option key={a.id} value={a.id}>{a.name} — {a.bank_name}</option>
-              ))}
-            </select>
-          </div>
-
-          {/* Cliente / Proveedor */}
-          <div>
-            <label className={LBL}>{isCustomer ? 'Cliente *' : 'Proveedor *'}</label>
-            <input
-              type="text"
-              value={counterpartName}
-              onChange={e => setCounterpartName(e.target.value)}
-              placeholder={isCustomer ? 'Nombre del cliente o empresa' : 'Nombre del proveedor'}
-              className="field w-full"
-            />
-          </div>
-
-          {/* Monto y Fecha */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className={LBL}>Monto *</label>
-              <input
-                type="number"
-                min="0.01"
-                step="0.01"
-                value={amount}
-                onChange={e => setAmount(e.target.value)}
-                placeholder="0.00"
-                className="field w-full text-right"
-              />
+            {error && <p className="text-xs text-red-600 dark:text-red-400 text-center">{error}</p>}
+            <div className="grid grid-cols-2 gap-3">
+              <button onClick={() => receipt('view')} disabled={!!pdfBusy}
+                className="py-2.5 rounded-lg border border-edge text-sm text-ink-secondary hover:text-ink-primary hover:border-edge-strong transition-all flex items-center justify-center gap-2 disabled:opacity-50">
+                {pdfBusy === 'view' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileText className="w-3.5 h-3.5" />}
+                Ver recibo
+              </button>
+              <button onClick={() => receipt('download')} disabled={!!pdfBusy}
+                className="py-2.5 rounded-lg bg-amber-500 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-50 transition-all flex items-center justify-center gap-2">
+                {pdfBusy === 'download' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                Descargar PDF
+              </button>
             </div>
-            <div>
-              <label className={LBL}>Fecha *</label>
-              <input
-                type="date"
-                value={movementDate}
-                onChange={e => setMovementDate(e.target.value)}
-                className="field w-full"
-              />
-            </div>
-          </div>
-
-          {/* Notas */}
-          <div>
-            <label className={LBL}>Concepto / notas</label>
-            <input
-              type="text"
-              value={notes}
-              onChange={e => setNotes(e.target.value)}
-              placeholder="Anticipo para futura compra..."
-              className="field w-full"
-            />
-          </div>
-
-          {/* Info contable */}
-          <div className="rounded-lg bg-edge-subtle border border-edge px-3 py-2.5 text-[11px] text-ink-tertiary">
-            {isCustomer
-              ? '📒 Asiento: Débito Banco · Crédito Anticipos de clientes'
-              : '📒 Asiento: Débito Anticipos a proveedores · Crédito Banco'
-            }
-          </div>
-
-          {/* Error */}
-          {error && (
-            <p className="text-xs text-red-600 dark:text-red-400">{error}</p>
-          )}
-
-          {/* Acciones */}
-          <div className="flex gap-3 pt-2">
             <button onClick={handleClose}
-              className="flex-1 py-2.5 rounded-lg border border-edge text-sm text-ink-secondary hover:text-ink-primary hover:border-edge-strong transition-all">
-              Cancelar
-            </button>
-            <button onClick={handleSave} disabled={saving}
-              className="flex-1 py-2.5 rounded-lg bg-amber-500 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-50 transition-all flex items-center justify-center gap-2">
-              {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wallet className="w-3.5 h-3.5" />}
-              Registrar anticipo
+              className="w-full py-2.5 rounded-lg border border-edge text-sm text-ink-secondary hover:text-ink-primary hover:border-edge-strong transition-all">
+              Cerrar
             </button>
           </div>
-        </div>
+        ) : (
+          <div className="space-y-4">
+            {/* N.º de anticipo */}
+            <div className="flex items-center justify-between rounded-lg bg-edge-subtle border border-edge px-3 py-2">
+              <span className="text-[10px] uppercase tracking-widest text-ink-tertiary font-semibold">N.º de anticipo</span>
+              <span className="font-mono text-sm font-semibold text-ink-primary">{nextNumber || 'Automático'}</span>
+            </div>
+
+            {/* Tipo */}
+            <div>
+              <label className={LBL}>Tipo de anticipo</label>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { value: 'CUSTOMER', label: '📥 De cliente', sub: 'Entra dinero' },
+                  { value: 'SUPPLIER', label: '📤 A proveedor', sub: 'Sale dinero' },
+                ].map(o => (
+                  <button key={o.value} onClick={() => changeType(o.value as any)}
+                    className={`py-3 px-3 rounded-xl text-left transition-all border ${
+                      type === o.value
+                        ? 'bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400'
+                        : 'bg-edge-subtle border-edge text-ink-tertiary hover:text-ink-primary'
+                    }`}>
+                    <p className="text-xs font-semibold">{o.label}</p>
+                    <p className="text-[10px] opacity-70 mt-0.5">{o.sub}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Cliente / Proveedor (del sistema) */}
+            <div className="relative">
+              <label className={LBL}>{isCustomer ? 'Cliente *' : 'Proveedor *'}</label>
+              {party ? (
+                <div className="field w-full flex items-center justify-between">
+                  <span className="text-sm truncate">{party.name} <span className="text-ink-tertiary">· {party.identification}</span></span>
+                  <button onClick={() => { setParty(null); setPartyQuery(''); setQuotationId('') }} className="text-ink-tertiary hover:text-ink-primary ml-2">
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <input
+                    type="text"
+                    value={partyQuery}
+                    onChange={e => { setPartyQuery(e.target.value); setPartyOpen(true) }}
+                    onFocus={() => setPartyOpen(true)}
+                    placeholder={isCustomer ? 'Buscar por nombre o RUC/cédula…' : 'Buscar proveedor por razón social o RUC…'}
+                    className="field w-full"
+                  />
+                  {partyOpen && (
+                    <div className="absolute z-10 left-0 right-0 mt-1 rounded-lg border border-edge bg-surface shadow-xl max-h-52 overflow-y-auto">
+                      {matches.length === 0 ? (
+                        <p className="px-3 py-2 text-xs text-ink-tertiary">
+                          Sin resultados. Crea {isCustomer ? 'el cliente' : 'el proveedor'} en Personas.
+                        </p>
+                      ) : matches.map(p => (
+                        <button key={p.id} onClick={() => { setParty(p); setPartyOpen(false) }}
+                          className="w-full text-left px-3 py-2 text-sm hover:bg-edge-subtle transition-colors">
+                          {p.name} <span className="text-ink-tertiary text-xs">· {p.identification}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+
+            {/* Cotización (opcional, solo cliente) */}
+            {isCustomer && party && openQuotations.length > 0 && (
+              <div>
+                <label className={LBL}>Cotización (opcional)</label>
+                <select value={quotationId} onChange={e => pickQuotation(e.target.value)} className="field w-full">
+                  <option value="">Sin cotización</option>
+                  {openQuotations.map(q => (
+                    <option key={q.id} value={q.id}>{q.number} — {money(q.total)}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {/* Concepto */}
+            <div>
+              <label className={LBL}>Concepto (se imprime en el recibo)</label>
+              <input type="text" maxLength={300} value={concept} onChange={e => setConcept(e.target.value)}
+                placeholder="Anticipo por Desarrollo Web…" className="field w-full" />
+            </div>
+
+            {/* Monto, total pactado, fecha */}
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className={LBL}>Monto *</label>
+                <input type="number" min="0.01" step="0.01" value={amount} onChange={e => setAmount(e.target.value)}
+                  placeholder="0.00" className="field w-full text-right" />
+              </div>
+              <div>
+                <label className={LBL}>Total pactado</label>
+                <input type="number" min="0.01" step="0.01" value={agreedTotal} onChange={e => setAgreedTotal(e.target.value)}
+                  placeholder="Opcional" className="field w-full text-right" />
+              </div>
+              <div>
+                <label className={LBL}>Fecha *</label>
+                <input type="date" value={movementDate} onChange={e => setMovementDate(e.target.value)} className="field w-full" />
+              </div>
+            </div>
+            {pending !== null && (
+              <p className="text-xs text-ink-tertiary -mt-2">
+                Saldo pendiente tras este anticipo: <span className="font-semibold text-ink-secondary">{money(pending)}</span>
+              </p>
+            )}
+
+            {/* Forma de pago y referencia */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={LBL}>Forma de pago *</label>
+                <select value={method} onChange={e => setMethod(e.target.value)} className="field w-full">
+                  {METHODS.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className={LBL}>N.º de referencia {isCash ? '' : '*'}</label>
+                <input type="text" maxLength={100} value={isCash ? '' : reference} disabled={isCash}
+                  onChange={e => setReference(e.target.value)}
+                  placeholder={isCash ? 'No aplica' : 'N.º de transferencia / cheque / lote'}
+                  className="field w-full disabled:opacity-50" />
+              </div>
+            </div>
+
+            {/* Cuenta bancaria */}
+            <div>
+              <label className={LBL}>{isCash ? 'Caja / cuenta *' : 'Cuenta bancaria *'}</label>
+              <select value={bankAccountId} onChange={e => setBankAccountId(e.target.value)} className="field w-full">
+                <option value="">Seleccionar cuenta...</option>
+                {accounts.map(a => (
+                  <option key={a.id} value={a.id}>{a.name} — {a.bank_name}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Info contable */}
+            <div className="rounded-lg bg-edge-subtle border border-edge px-3 py-2.5 text-[11px] text-ink-tertiary">
+              {isCustomer
+                ? '📒 Asiento: Débito Banco · Crédito Anticipos de clientes. El recibo no es un comprobante de venta.'
+                : '📒 Asiento: Débito Anticipos a proveedores · Crédito Banco'}
+            </div>
+
+            {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
+
+            <div className="flex gap-3 pt-1">
+              <button onClick={handleClose}
+                className="flex-1 py-2.5 rounded-lg border border-edge text-sm text-ink-secondary hover:text-ink-primary hover:border-edge-strong transition-all">
+                Cancelar
+              </button>
+              <button onClick={handleSave} disabled={saving}
+                className="flex-1 py-2.5 rounded-lg bg-amber-500 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-50 transition-all flex items-center justify-center gap-2">
+                {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wallet className="w-3.5 h-3.5" />}
+                Registrar anticipo
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )

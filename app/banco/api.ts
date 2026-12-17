@@ -109,6 +109,20 @@ export const bankApi = {
     return request<any>(`/bank/advances${q ? `?${q}` : ''}`)
   },
 
+  nextAdvanceNumber: () => request<{ number: string }>('/bank/advances/next-number'),
+
+  /** Recibo de anticipo (PDF). Devuelve el blob para descargar o abrir. */
+  advanceReceiptPdf: async (id: string): Promise<Blob> => {
+    const res = await fetch(`${API_URL}/bank/advances/${id}/pdf`, { credentials: 'include' })
+    if (!res.ok) throw new ApiError('No se pudo generar el recibo', res.status)
+    return res.blob()
+  },
+
+  // Listas para el formulario de anticipos
+  listCustomersForAdvance: () => request<any>('/customers?limit=500'),
+  listSuppliersForAdvance: () => request<any>('/suppliers?limit=500'),
+  listQuotationsForAdvance: () => request<any>('/quotations?limit=100'),
+
   // Resumen
   getSummary: () => request<any>('/bank/summary'),
 }
