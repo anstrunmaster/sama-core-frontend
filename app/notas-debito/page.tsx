@@ -84,6 +84,22 @@ export default function NotasDebitoPage() {
 
   useEffect(() => { fetchNotes(1) }, [fetchNotes])
 
+  const downloadPdf = async (note: DebitNote) => {
+    setDownloading(note.id + '-pdf')
+    try {
+      const res = await fetch(`${API_URL}/debit-notes/${note.id}/pdf`, {
+        credentials: 'include',
+      })
+      if (!res.ok) throw new Error('Error al generar el PDF')
+      const blob = await res.blob()
+      const url  = URL.createObjectURL(blob)
+      const a    = document.createElement('a')
+      a.href = url; a.download = `nota-debito-${getNoteNumber(note)}.pdf`; a.click()
+      URL.revokeObjectURL(url)
+    } catch { alert('Error al generar el PDF') }
+    finally { setDownloading(null) }
+  }
+
   const downloadXml = async (note: DebitNote) => {
     setDownloading(note.id + '-xml')
     try {
@@ -221,7 +237,15 @@ export default function NotasDebitoPage() {
                     </td>
                     <td className="px-4 py-3.5">{statusBadge(note.sri_status)}</td>
                     <td className="px-4 py-3.5">
-                      <button onClick={() => downloadXml(note)} disabled={!!downloading || !note.xml_s3_url}
+                      <button onClick={() => downloadPdf(note)} disabled={!!downloading || !note.xml_s3_url}
+                          title="Descargar PDF (RIDE)"
+                          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 text-xs font-medium hover:bg-blue-500/20 disabled:opacity-50 transition-all">
+                          {downloading === note.id + '-pdf'
+                            ? <RefreshCw className="w-3 h-3 animate-spin" />
+                            : <FileText className="w-3 h-3" />}
+                          PDF
+                        </button>
+                        <button onClick={() => downloadXml(note)} disabled={!!downloading || !note.xml_s3_url}
                         title="Descargar XML"
                         className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 text-xs font-medium hover:bg-amber-500/20 disabled:opacity-50 transition-all">
                         {downloading === note.id + '-xml'

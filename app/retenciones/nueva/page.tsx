@@ -66,6 +66,10 @@ export default function NewWithholdingPage() {
   const [supportDocAuth, setSupportDocAuth] = useState('')
   const [supportDocDate, setSupportDocDate] = useState(todayIso())
   const [supportDocTotal, setSupportDocTotal] = useState('')
+  // Desglose del sustento (el XML lo necesita para impuestosDocSustento)
+  const [supportDocIvaRate, setSupportDocIvaRate] = useState('15')
+  const [supportDocSubtotal, setSupportDocSubtotal] = useState('')
+  const [subtotalTouched, setSubtotalTouched] = useState(false)
   const [paymentDate, setPaymentDate] = useState(todayIso())
   const [lines, setLines] = useState<LineDraft[]>([])
   const [concepts, setConcepts] = useState<SriConcept[]>([])
@@ -139,7 +143,22 @@ export default function NewWithholdingPage() {
 
   const removeLine = (idx: number) => setLines((prev) => prev.filter((_, i) => i !== idx))
 
+  // Subtotal sugerido = total / (1 + tarifa). Si el usuario lo edita a mano, ya no se recalcula.
+  useEffect(() => {
+    if (subtotalTouched) return
+    const total = Number(supportDocTotal)
+    if (!(total > 0)) { setSupportDocSubtotal(''); return }
+    const rate = Number(supportDocIvaRate)
+    setSupportDocSubtotal((Math.round((total / (1 + rate / 100)) * 100) / 100).toFixed(2))
+  }, [supportDocTotal, supportDocIvaRate, subtotalTouched])
+
+  const docTotalNum    = Number(supportDocTotal) || 0
+  const docSubtotalNum = Number(supportDocSubtotal) || 0
+  const docIvaNum      = Math.round((docTotalNum - docSubtotalNum) * 100) / 100
+  const docBreakdownOk = docSubtotalNum >= 0 && docSubtotalNum <= docTotalNum
+
   const canSubmit =
+    docBreakdownOk &&
     supplierId &&
     /^\d{3}-\d{3}-\d{9}$/.test(supportDocNumber.trim()) &&
     Number(supportDocTotal) > 0 &&
@@ -160,6 +179,9 @@ export default function NewWithholdingPage() {
         support_doc_authorization: supportDocAuth.trim() || undefined,
         support_doc_date: supportDocDate,
         support_doc_total: Number(supportDocTotal),
+        support_doc_subtotal: docSubtotalNum,
+        support_doc_iva_amount: docIvaNum,
+        support_doc_iva_rate: Number(supportDocIvaRate),
         payment_date: paymentDate,
         lines: lines.map((l) => ({
           tax_type: l.tax_type,
@@ -303,6 +325,33 @@ export default function NewWithholdingPage() {
                 onChange={(e) => setSupportDocTotal(e.target.value)}
                 placeholder="0.00"
               />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-ink-secondary mb-1.5">Tarifa de IVA del documento</label>
+              <select className="field" value={supportDocIvaRate}
+                onChange={(e) => { setSupportDocIvaRate(e.target.value); setSubtotalTouched(false) }}>
+                <option value="15">15%</option>
+                <option value="12">12% (documentos anteriores a abr-2024)</option>
+                <option value="8">8% (turismo)</option>
+                <option value="5">5%</option>
+                <option value="0">0%</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-ink-secondary mb-1.5">Subtotal sin IVA (USD)</label>
+              <input
+                type="number" step="0.01" min="0" className="field"
+                value={supportDocSubtotal}
+                onChange={(e) => { setSupportDocSubtotal(e.target.value); setSubtotalTouched(true) }}
+                placeholder="0.00"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-ink-secondary mb-1.5">IVA del documento (USD)</label>
+              <input className="field bg-edge-subtle" readOnly value={docTotalNum > 0 ? docIvaNum.toFixed(2) : ''} placeholder="0.00" />
+              {!docBreakdownOk && (
+                <p className="text-[11px] text-red-600 dark:text-red-400 mt-1">El subtotal no puede superar el total.</p>
+              )}
             </div>
             <div className="md:col-span-2">
               <label className="block text-xs font-medium text-ink-secondary mb-1.5">

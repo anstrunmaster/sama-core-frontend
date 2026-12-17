@@ -8,9 +8,22 @@ import {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://d16rb4jhhui7p6.cloudfront.net/api/v1'
 
+/** Texto legible de los mensajes que devuelve el SRI al rechazar un comprobante. */
+function sriMessages(messages: unknown): string {
+  if (!Array.isArray(messages)) return ''
+  const parts = messages.map((m: any) => {
+    if (typeof m === 'string') return m
+    const base = m?.mensaje ?? m?.message ?? ''
+    const extra = m?.informacionAdicional ?? m?.additionalInfo ?? ''
+    return [base, extra].filter(Boolean).join(': ')
+  }).filter(Boolean)
+  return parts.length ? ' — ' + parts.join(' | ') : ''
+}
+
 interface InvoiceOption {
   id: string; sequential: string; establishment: string
   emission_point: string; access_key: string; invoice_data: any; created_at: string
+  sri_status?: string; document_type?: string
 }
 interface Motivo { key: string; razon: string; valor: number }
 
@@ -36,7 +49,9 @@ export default function NuevoNotaDebitoPage() {
   const [nota, setNota]                       = useState('')
   const [motivos, setMotivos]                 = useState<Motivo[]>([{ key: crypto.randomUUID(), razon: '', valor: 0 }])
   const [loading, setLoading]                 = useState(false)
-  const [result, setResult]                   = useState<{ ok: boolean; msg: string; seq?: string } | null>(null)
+  const [result, setResult]                   = useState<{ ok: boolean; warn?: boolean; msg: string; seq?: string } | null>(null)
+  // Tras un persisted:false NO se debe volver a emitir (el SRI ya procesó el documento)
+  const [locked, setLocked] = useState(false)
 
   const user     = getUser()
   const branchId = user.branchId
@@ -93,13 +108,20 @@ export default function NuevoNotaDebitoPage() {
       })
       const data    = await res.json()
       const payload = data.data ?? data
-      if (payload.success) {
+      if (payload.persisted === false) {
+        // El SRI procesó la nota pero falló el guardado local: bloquear reintentos
+        setLocked(true)
+        setResult({
+          ok: false, warn: true, seq: payload.sequential,
+          msg: payload.warning || 'El SRI procesó la nota pero no pudo guardarse en el sistema. NO la emitas de nuevo.',
+        })
+      } else if (payload.success) {
         setResult({ ok: true, msg: '¡Nota de débito autorizada por el SRI!', seq: payload.sequential })
         setTimeout(() => router.push('/notas-debito'), 2000)
       } else {
-        setResult({ ok: false, msg: payload.error || payload.message || 'Error al emitir' })
+        setResult({ ok: false, msg: (payload.error || payload.message || 'Error al emitir') + sriMessages(payload.messages) })
       }
-    } catch { setResult({ ok: false, msg: 'Error de conexión' }) }
+    } catch { setResult({ ok: false, msg: 'Error de conexión. Antes de reintentar revisa el listado: si el servidor alcanzó a enviar la nota al SRI, ya podría estar emitida.' }) }
     finally { setLoading(false) }
   }
 
@@ -127,12 +149,20 @@ export default function NuevoNotaDebitoPage() {
           <div className={`flex items-start gap-3 px-4 py-3 rounded-lg border text-sm ${
             result.ok
               ? 'bg-green-500/10 border-green-500/20 text-green-600 dark:text-green-400'
-              : 'bg-red-500/10 border-red-500/20 text-red-600 dark:text-red-400'
+              : result.warn
+                ? 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-400'
+                : 'bg-red-500/10 border-red-500/20 text-red-600 dark:text-red-400'
           }`}>
             {result.ok ? <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" /> : <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />}
             <div>
               <p>{result.msg}</p>
               {result.seq && <p className="text-xs mt-0.5 opacity-80">N° {result.seq}</p>}
+              {result.warn && (
+                <button onClick={() => router.push('/notas-debito')}
+                  className="mt-2 px-3 py-1.5 rounded-lg border border-amber-500/40 text-xs font-semibold hover:bg-amber-500/10 transition-all">
+                  Ir al listado
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -255,7 +285,7 @@ export default function NuevoNotaDebitoPage() {
                   <span className="text-blue">${total.toFixed(2)}</span>
                 </div>
               </div>
-              <button onClick={submit} disabled={loading || !selectedInvoice}
+              <button onClick={submit} disabled={loading || locked || !selectedInvoice}
                 className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg bg-blue text-sm font-semibold text-white hover:bg-blue/90 disabled:opacity-50 transition-all">
                 {loading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <><Send className="w-4 h-4" /> Emitir al SRI</>}
               </button>
