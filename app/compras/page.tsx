@@ -101,7 +101,7 @@ export default function ComprasPage() {
           </div>
           <div className="flex items-center gap-2">
             <Link
-              href="/proveedores"
+              href="/personas?tab=proveedores"
               className="btn btn-secondary"
             >
               <Building2 className="w-4 h-4" />

@@ -32,6 +32,7 @@ interface NavItem {
   label:  string
   icon:   React.ElementType
   module: string  // ← NUEVO slug identificador
+  anyOf?: string[] // visible si el usuario tiene AL MENOS uno de estos módulos (ej. Personas)
 }
 
 interface NavGroup {
@@ -68,8 +69,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: '/notas-credito', label: 'Notas de Crédito',  icon: FileX,        module: 'comercial.notas_credito' },
       { href: '/notas-debito',  label: 'Notas de Débito',   icon: FilePlus,     module: 'comercial.notas_debito' },
       { href: '/retenciones',   label: 'Retenciones',       icon: Receipt,      module: 'comercial.retenciones' },
-      { href: '/clientes',      label: 'Clientes',          icon: Users,        module: 'comercial.clientes' },
-      { href: '/proveedores',   label: 'Proveedores',       icon: Building2,    module: 'comercial.proveedores' },
+      { href: '/personas',      label: 'Personas',          icon: Users,        module: 'comercial.clientes', anyOf: ['comercial.clientes', 'comercial.proveedores'] },
     ],
   },
   {
@@ -434,7 +434,9 @@ const toggleGroup = (label: string) => {
         {NAV_GROUPS.map((group) => {
   // Filtrar ítems visibles
   const visibleItems = group.items.filter(item =>
-    canView(permissions, item.module)
+    item.anyOf
+      ? item.anyOf.some(m => canView(permissions, m))
+      : canView(permissions, item.module)
   )
 
 
