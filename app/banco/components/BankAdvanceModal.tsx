@@ -310,6 +310,24 @@ export function BankAdvanceModal({ open, onClose, accounts, onSaved }: Props) {
               </p>
             )}
 
+            {/* Aviso tributario (IVA) — solo anticipos de clientes */}
+            {isCustomer && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 space-y-1">
+                <p className="font-semibold">¿Cuándo debo facturar este anticipo?</p>
+                <p>
+                  <span className="font-semibold">Servicios:</span> puedes facturar al terminar de liquidar el servicio
+                  (el contribuyente elige entre la prestación o el cobro, total o parcial). Este recibo es un documento
+                  interno y no reemplaza a la factura.
+                </p>
+                <p>
+                  <span className="font-semibold">Bienes (productos):</span> el IVA se genera con la entrega o con el
+                  primer pago, total o parcial, lo que ocurra antes. Si este anticipo es por bienes, debes emitir la
+                  factura por lo cobrado.
+                </p>
+                <p className="text-amber-800">Ante la duda, consulta con tu contador.</p>
+              </div>
+            )}
+
             {/* Forma de pago y referencia */}
             <div className="grid grid-cols-2 gap-3">
               <div>
