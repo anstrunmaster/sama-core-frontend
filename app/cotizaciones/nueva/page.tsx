@@ -467,6 +467,16 @@ export default function NuevaCotizacionPage() {
   }, [totals.total])
 
   // ── Submit — FIX #2 y #6 ─────────────────────────────────────────────────
+  // Stock disponible de un ítem: se calcula siempre desde el inventario cacheado, así también
+  // funciona al editar una cotización (los ítems guardados no traen el stock).
+  const stockOf = (it: { productId?: string; stock?: number }): number | undefined => {
+    if (!it.productId) return undefined
+    if (inventoryCache.length === 0) return it.stock
+    return inventoryCache
+      .filter((i: any) => i.product_id === it.productId)
+      .reduce((sum: number, i: any) => sum + Number(i.stock_quantity || 0), 0)
+  }
+
   async function handleSave() {
     setError('')
     if (!buyerName.trim()) { setError('El nombre del comprador es obligatorio'); return }
@@ -479,7 +489,7 @@ export default function NuevaCotizacionPage() {
 
     // FIX #6: validar stock antes de guardar
     const itemsConStockInsuficiente = items.filter(
-      i => i.productId && i.stock !== undefined && i.cantidad > i.stock
+      i => { const st = stockOf(i); return st !== undefined && i.cantidad > st }
     )
     if (itemsConStockInsuficiente.length > 0) {
       setError(`Stock insuficiente en: ${itemsConStockInsuficiente.map(i => i.descripcion).join(', ')}. Ajusta las cantidades antes de continuar.`)
@@ -856,7 +866,8 @@ export default function NuevaCotizacionPage() {
                   const base        = round4(item.cantidad * item.precioUnitario - item.descuento)
                   const ivaVal      = round4(Math.max(0, base) * ivaRate(item.iva_code) / 100)
                   const subtotal    = round4(Math.max(0, base) + ivaVal)
-                  const hasLowStock = item.productId && item.stock !== undefined && item.cantidad > item.stock
+                  const stockDisp   = stockOf(item)
+                  const hasLowStock = stockDisp !== undefined && item.cantidad > stockDisp
                   const descKey     = `desc_${item._id}`
                   const codeKey     = `code_${item._id}`
                   // refs para posicionar el portal
@@ -969,7 +980,7 @@ export default function NuevaCotizacionPage() {
                             <div className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-amber-500/10 border border-amber-500/20">
                               <AlertCircle className="w-3 h-3 text-amber-500 shrink-0" />
                               <span className="text-[10px] text-amber-600 dark:text-amber-400">
-                                Stock disponible: {item.stock} — solicitado: {item.cantidad}. Se bloqueará al guardar.
+                                Stock disponible: {stockDisp} — solicitado: {item.cantidad}. Reduce la cantidad o repón inventario: con este stock no se podrá facturar ni guardar.
                               </span>
                             </div>
                           </td>

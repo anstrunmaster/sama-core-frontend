@@ -53,7 +53,12 @@ export function BankAccountModal({ open, onClose, account, onSaved }: Props) {
   })
     .then(r => r.json())
     .then(d => {
-      const list = Array.isArray(d.data) ? d.data.filter((a: any) => a.code.startsWith('1.01.01.02')) : []
+      const all: any[] = Array.isArray(d.data) ? d.data : Array.isArray(d) ? d : []
+      const assets = all.filter((a: any) => (a.account_type ?? 'ASSET') === 'ASSET')
+      // 1) Bancos (1.01.01.02*)  2) Caja y bancos (1.01.01*)  3) cualquier activo con movimiento
+      const bancos = assets.filter((a: any) => String(a.code).startsWith('1.01.01.02'))
+      const cajaBancos = assets.filter((a: any) => String(a.code).startsWith('1.01.01'))
+      const list = bancos.length ? bancos : cajaBancos.length ? cajaBancos : assets
       setAccountingAccounts(list)
     })
     .catch(() => setAccountingAccounts([]))
@@ -250,6 +255,16 @@ export function BankAccountModal({ open, onClose, account, onSaved }: Props) {
                   </option>
                 ))}
               </select>
+              {accountingAccounts.length === 0 ? (
+                <p className="mt-1 text-xs text-amber-700">
+                  No se encontraron cuentas contables disponibles. Crea o activa una cuenta de activo
+                  (por ejemplo «Bancos») en Contabilidad → Plan de cuentas, marcada como «Acepta movimientos».
+                </p>
+              ) : (
+                <p className="mt-1 text-xs text-gray-500">
+                  Es la cuenta del plan contable donde se registran los movimientos de este banco.
+                </p>
+              )}
             </Field>
 
             <Field label="Notas (opcional)">

@@ -21,6 +21,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       ...(init?.headers || {}),
     },
   })
+  // Sesión vencida: en vez de mostrar "Token inválido o expirado", llevar al login
+  if (res.status === 401 && typeof window !== 'undefined') {
+    localStorage.clear()
+    window.location.href = '/login'
+    throw new Error('Tu sesión expiró. Vuelve a iniciar sesión.')
+  }
   let body: any
   try { body = await res.json() } catch { body = null }
   if (!res.ok) {

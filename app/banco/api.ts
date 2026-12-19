@@ -30,6 +30,12 @@ async function request<T>(
     },
   })
 
+  // Sesión vencida: en vez de mostrar "Token inválido o expirado", llevar al login
+  if (res.status === 401 && typeof window !== 'undefined') {
+    localStorage.clear()
+    window.location.href = '/login'
+    throw new ApiError('Tu sesión expiró. Vuelve a iniciar sesión.', 401)
+  }
   let body: any
   try { body = await res.json() } catch { body = null }
 
