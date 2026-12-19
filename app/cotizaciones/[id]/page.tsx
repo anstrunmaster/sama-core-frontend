@@ -4,7 +4,7 @@ import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
   ChevronLeft, AlertCircle, X, Loader2, CheckCircle2, AlertTriangle,
-  Mail, FileText, Lock, ThumbsUp, ThumbsDown, Trash2, Pencil,
+  Mail, FileText, Lock, ThumbsUp, ThumbsDown, Trash2, Pencil, Download,
 } from 'lucide-react'
 import { DashboardLayout } from '@/components/layout/DashboardLayout'
 import { quotationsApi } from '../api-cotizaciones'
@@ -24,6 +24,7 @@ export default function CotizacionDetailPage() {
   const [actionBusy,     setActionBusy]     = useState<string | null>(null)
   const [confirmConvert, setConfirmConvert] = useState(false)
   const [confirmDelete,  setConfirmDelete]  = useState(false)
+  const [confirmEmail,   setConfirmEmail]   = useState(false)
 
   async function load() {
     setLoading(true)
@@ -72,6 +73,38 @@ export default function CotizacionDetailPage() {
     setConfirmDelete(false)
     await doAction('delete', () => quotationsApi.delete(id))
     router.push('/cotizaciones')
+  }
+
+  async function handleSendEmail() {
+    setConfirmEmail(false)
+    setActionBusy('email')
+    setError('')
+    setSuccess('')
+    try {
+      const r = await quotationsApi.sendEmail(id)
+      await load()
+      setSuccess(`Cotización ${r.number} enviada a ${r.email}`)
+      setTimeout(() => setSuccess(''), 6000)
+    } catch (e: any) {
+      setError(e.message || 'No se pudo enviar el correo')
+    } finally {
+      setActionBusy(null)
+    }
+  }
+
+  async function handlePdf() {
+    setActionBusy('pdf')
+    setError('')
+    try {
+      const blob = await quotationsApi.pdf(id)
+      const url = URL.createObjectURL(blob)
+      window.open(url, '_blank')
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    } catch (e: any) {
+      setError(e.message || 'No se pudo generar el PDF')
+    } finally {
+      setActionBusy(null)
+    }
   }
 
   if (loading) return (
@@ -143,12 +176,31 @@ export default function CotizacionDetailPage() {
               <button
                 onClick={() => doAction('sent', () => quotationsApi.changeStatus(id, 'SENT'), 'Marcada como enviada')}
                 disabled={!!actionBusy}
-                className="flex items-center gap-2 px-3 py-2 rounded-lg bg-blue-500/10 border border-blue-500/20 text-sm font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-500/20 disabled:opacity-50 transition-all"
+                title="Úsalo si ya se la entregaste al cliente por otro medio (WhatsApp, en persona…). No envía ningún correo."
+                className="flex items-center gap-2 px-3 py-2 rounded-lg border border-edge text-sm font-medium text-ink-secondary hover:text-ink-primary hover:border-edge-strong disabled:opacity-50 transition-all"
               >
-                {actionBusy === 'sent' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Mail className="w-3.5 h-3.5" />}
-                Enviar por email
+                {actionBusy === 'sent' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                Marcar como enviada
               </button>
             )}
+            {['DRAFT', 'SENT', 'APPROVED'].includes(data.status) && (
+              <button
+                onClick={() => setConfirmEmail(true)}
+                disabled={!!actionBusy}
+                className="flex items-center gap-2 px-3 py-2 rounded-lg bg-blue-500/10 border border-blue-500/20 text-sm font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-500/20 disabled:opacity-50 transition-all"
+              >
+                {actionBusy === 'email' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Mail className="w-3.5 h-3.5" />}
+                {data.status === 'DRAFT' ? 'Enviar por email' : 'Reenviar por email'}
+              </button>
+            )}
+            <button
+              onClick={handlePdf}
+              disabled={!!actionBusy}
+              className="flex items-center gap-2 px-3 py-2 rounded-lg border border-edge text-sm font-medium text-ink-secondary hover:text-ink-primary hover:border-edge-strong disabled:opacity-50 transition-all"
+            >
+              {actionBusy === 'pdf' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+              PDF
+            </button>
             {data.status === 'SENT' && (
               <>
                 <button onClick={() => doAction('approved', () => quotationsApi.changeStatus(id, 'APPROVED'), 'Aprobada')} disabled={!!actionBusy}
@@ -386,6 +438,53 @@ export default function CotizacionDetailPage() {
                 {actionBusy === 'convert' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Lock className="w-3.5 h-3.5" />}
                 Emitir factura
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Confirmar envío por email */}
+      {confirmEmail && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="card-raised w-full max-w-md p-6 shadow-2xl">
+            <div className="flex items-start gap-4 mb-5">
+              <div className="w-10 h-10 rounded-full bg-blue-500/10 flex items-center justify-center shrink-0">
+                <Mail className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-ink-primary">
+                  {data.status === 'DRAFT' ? 'Enviar cotización por email' : 'Reenviar cotización por email'}
+                </h3>
+                {data.buyer_email ? (
+                  <p className="text-sm text-ink-tertiary mt-1">
+                    Se enviará el PDF de <span className="font-mono">{data.number}</span> a{' '}
+                    <span className="font-semibold text-ink-primary">{data.buyer_email}</span>.
+                    {data.status === 'DRAFT' && ' Al enviarse, la cotización pasará a «Enviada».'}
+                  </p>
+                ) : (
+                  <p className="text-sm text-amber-700 dark:text-amber-300 mt-1">
+                    Esta cotización no tiene email del comprador. Edítala para agregarlo y vuelve a enviarla,
+                    o descarga el PDF y envíalo por otro medio.
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="flex gap-3">
+              <button onClick={() => setConfirmEmail(false)}
+                className="flex-1 py-2.5 rounded-lg border border-edge text-sm text-ink-secondary hover:text-ink-primary transition-all">
+                {data.buyer_email ? 'Cancelar' : 'Cerrar'}
+              </button>
+              {data.buyer_email ? (
+                <button onClick={handleSendEmail} disabled={actionBusy === 'email'}
+                  className="flex-1 py-2.5 rounded-lg bg-blue text-sm font-semibold text-white hover:bg-blue-hover disabled:opacity-50 transition-all flex items-center justify-center gap-2">
+                  <Mail className="w-3.5 h-3.5" /> Enviar
+                </button>
+              ) : (
+                <Link href={`/cotizaciones/nueva?edit=${id}`}
+                  className="flex-1 py-2.5 rounded-lg bg-blue text-sm font-semibold text-white hover:bg-blue-hover transition-all flex items-center justify-center gap-2">
+                  <Pencil className="w-3.5 h-3.5" /> Editar cotización
+                </Link>
+              )}
             </div>
           </div>
         </div>

@@ -107,6 +107,17 @@ export const quotationsApi = {
     return request(`/quotations/${id}/convert`, { method: 'POST' })
   },
 
+  /** PDF de la cotización (blob). Se abre en una pestaña o se descarga. */
+  async pdf(id: string): Promise<Blob> {
+    const res = await fetch(`${API_URL}/quotations/${id}/pdf`, { credentials: 'include' })
+    if (!res.ok) {
+      let msg = `Error ${res.status}`
+      try { const b = await res.json(); msg = (Array.isArray(b?.message) ? b.message[0] : b?.message) || msg } catch { /* sin cuerpo */ }
+      throw new Error(msg)
+    }
+    return res.blob()
+  },
+
   sendEmail(id: string): Promise<{ sent: boolean; email: string; number: string }> {
     return request(`/quotations/${id}/email`, { method: 'POST' })
   },
