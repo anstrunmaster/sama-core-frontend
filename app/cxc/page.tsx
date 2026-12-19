@@ -5,6 +5,8 @@ import {
   TrendingUp, Clock, AlertTriangle, CheckCircle2, FileText,
 } from 'lucide-react'
 import { DashboardLayout } from '@/components/layout/DashboardLayout'
+import { bankApi } from '../banco/api'
+import { ApplyAdvanceModal, type ApplyAdvanceInvoice } from '../banco/components/ApplyAdvanceModal'
 import {
   cxcApi,
   fmtMoney, fmtDate, bucketColor,
@@ -29,6 +31,24 @@ export default function CxCPage() {
   const [dateFrom,  setDateFrom]  = useState('')
   const [dateTo,    setDateTo]    = useState('')
   const [page,      setPage]      = useState(1)
+  // Crédito de anticipos por cliente (id → total disponible) y factura a la que se aplica
+  const [credit, setCredit] = useState<Record<string, number>>({})
+  const [applyTo, setApplyTo] = useState<ApplyAdvanceInvoice | null>(null)
+
+  const loadCredit = useCallback(async () => {
+    try {
+      const [a, b] = await Promise.all([
+        bankApi.listAdvances({ type: 'CUSTOMER', status: 'AVAILABLE', limit: 100 }),
+        bankApi.listAdvances({ type: 'CUSTOMER', status: 'PARTIALLY_APPLIED', limit: 100 }),
+      ])
+      const map: Record<string, number> = {}
+      for (const x of [...(a?.data ?? []), ...(b?.data ?? [])]) {
+        if (!x.customer_id) continue
+        map[x.customer_id] = (map[x.customer_id] ?? 0) + Number(x.available_balance ?? 0)
+      }
+      setCredit(map)
+    } catch { setCredit({}) } // el crédito es informativo: si falla, la cartera sigue funcionando
+  }, [])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -50,6 +70,7 @@ export default function CxCPage() {
   }, [bucket, dateFrom, dateTo, page])
 
   useEffect(() => { load() }, [load])
+  useEffect(() => { loadCredit() }, [loadCredit])
 
   const rows: ReceivableRow[] = (data?.data ?? []).filter(r => {
     if (!search) return true
@@ -192,7 +213,18 @@ export default function CxCPage() {
                           {r.days_age === 0 ? 'Hoy' : `${r.days_age}d`}
                         </span>
                       </td>
-                      <td className="px-4 py-3.5">
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        {r.customer && (credit[r.customer.id] ?? 0) > 0.009 && (
+                          <button
+                            onClick={() => setApplyTo({
+                              invoice_id: r.invoice_id, number: r.sequential,
+                              customer_id: r.customer!.id, customer_name: r.customer!.name, balance: r.balance,
+                            })}
+                            title="Este cliente tiene anticipos cobrados con saldo. Aplícalos para reducir lo que debe."
+                            className="mr-3 px-2 py-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20">
+                            Anticipo {fmtMoney(credit[r.customer.id])}
+                          </button>
+                        )}
                         {r.pdf_s3_url && (
                           <a href={r.pdf_s3_url} target="_blank" rel="noopener noreferrer"
                             className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline">PDF</a>
@@ -218,6 +250,12 @@ export default function CxCPage() {
         </div>
 
       </div>
+      <ApplyAdvanceModal
+        open={!!applyTo}
+        invoice={applyTo}
+        onClose={() => setApplyTo(null)}
+        onApplied={() => { load(); loadCredit() }}
+      />
     </DashboardLayout>
   )
 }

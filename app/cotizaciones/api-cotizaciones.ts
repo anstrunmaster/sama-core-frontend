@@ -103,7 +103,7 @@ export const quotationsApi = {
     })
   },
 
-  convert(id: string): Promise<{ quotation_id: string; access_key: string; invoice_data: any }> {
+  convert(id: string): Promise<{ quotation_id: string; access_key: string; invoice_data: any; advances_applied?: Array<{ advance_number: string | null; amount: number }>; advances_applied_total?: number }> {
     return request(`/quotations/${id}/convert`, { method: 'POST' })
   },
 

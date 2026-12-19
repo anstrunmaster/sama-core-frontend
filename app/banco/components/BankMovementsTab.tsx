@@ -80,6 +80,7 @@ export function BankMovementsTab({ accounts, refreshKey, onChange }: Props) {
   // Envío del recibo de anticipo por correo: id en curso y último resultado
   const [mailBusyId, setMailBusyId] = useState<string | null>(null)
   const [mailResult, setMailResult] = useState<{ id: string; ok: boolean; text: string } | null>(null)
+  const [revertBusyId, setRevertBusyId] = useState<string | null>(null)
 
   const loadMovements = useCallback(async () => {
     setLoading(true)
@@ -513,6 +514,42 @@ const saveEditLine = async () => {
                                     />
                                     {adv.notes && <DetailRow label="Notas" value={adv.notes} />}
                                   </div>
+                                  {adv.type === 'CUSTOMER' && Array.isArray(adv.applications) && adv.applications.filter((a: any) => a.status === 'APPLIED').length > 0 && (
+                                    <div className="px-4 py-3 border-t border-amber-500/10 space-y-2">
+                                      <p className="text-[10px] font-semibold uppercase tracking-widest text-amber-600 dark:text-amber-400">
+                                        Aplicado a facturas
+                                      </p>
+                                      {adv.applications.filter((a: any) => a.status === 'APPLIED').map((a: any) => (
+                                        <div key={a.id} className="flex items-center justify-between gap-2 text-xs">
+                                          <span className="text-ink-secondary">
+                                            Factura <span className="font-mono">{a.invoice ? `${a.invoice.establishment}-${a.invoice.emission_point}-${a.invoice.sequential}` : '—'}</span>
+                                            {' · '}<span className="font-mono font-semibold">{fmtMoney(a.amount)}</span>
+                                          </span>
+                                          <button
+                                            disabled={revertBusyId === a.id}
+                                            onClick={async () => {
+                                              if (!confirm('¿Revertir esta aplicación? El anticipo recupera su saldo y la factura vuelve a quedar con ese valor por cobrar. Se reversa también el asiento contable.')) return
+                                              setRevertBusyId(a.id)
+                                              try {
+                                                await bankApi.reverseAdvanceApplication(a.id, 'Reversión manual desde Banco')
+                                                await loadMovements()
+                                              } catch (e: any) {
+                                                alert(e.message || 'No se pudo revertir la aplicación')
+                                              } finally { setRevertBusyId(null) }
+                                            }}
+                                            className="px-2 py-1 rounded-md border border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/10 disabled:opacity-50">
+                                            {revertBusyId === a.id ? 'Revirtiendo…' : 'Revertir'}
+                                          </button>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                  {adv.type === 'CUSTOMER' && adv.status !== 'CANCELLED' && available > 0.009 && (
+                                    <p className="px-4 py-2 border-t border-amber-500/10 text-[11px] text-ink-tertiary">
+                                      Quedan {fmtMoney(available)} como crédito del cliente. Se aplican desde <b>Cuentas por Cobrar</b>
+                                      {adv.quotation_number ? ' (o solos al facturar la cotización ' + adv.quotation_number + ')' : ''}.
+                                    </p>
+                                  )}
                                   {adv.status !== 'CANCELLED' && (
                                     <div className="px-4 py-2.5 border-t border-amber-500/10 flex items-center gap-2 flex-wrap">
                                       <button

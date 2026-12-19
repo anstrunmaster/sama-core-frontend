@@ -130,6 +130,23 @@ export const bankApi = {
     request<{ sent: boolean; email: string; number: string }>(`/bank/advances/${id}/email`, { method: 'POST' }),
 
   // Listas para el formulario de anticipos
+  // Aplicación de anticipos a facturas (crédito del cliente)
+  getCustomerAdvanceCredit: (customerId: string) =>
+    request<{ total_available: number; advances: Array<{
+      id: string; number: string | null; concept: string | null
+      quotation_id: string | null; quotation_number: string | null
+      original_amount: number; applied_amount: number; available_balance: number; created_at: string
+    }> }>(`/bank/advances/customer-credit/${customerId}`),
+  applyAdvance: (data: { advance_id: string; invoice_id: string; amount?: number }) =>
+    request<{
+      application_id: string; advance_number: string | null; invoice_number: string
+      amount: number; advance_status: string; advance_remaining: number; invoice_balance_after: number
+    }>('/bank/advances/apply', { method: 'POST', body: JSON.stringify(data) }),
+  reverseAdvanceApplication: (applicationId: string, reason?: string) =>
+    request<{ reversed: boolean }>(`/bank/advances/applications/${applicationId}/reverse`, {
+      method: 'POST', body: JSON.stringify({ reason }),
+    }),
+
   listCustomersForAdvance: () => request<any>('/customers?limit=500'),
   listSuppliersForAdvance: () => request<any>('/suppliers?limit=500'),
   listQuotationsForAdvance: () => request<any>('/quotations?limit=100'),

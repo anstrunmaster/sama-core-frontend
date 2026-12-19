@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { DashboardLayout } from '@/components/layout/DashboardLayout'
 import { quotationsApi } from '../api-cotizaciones'
+import { bankApi } from '../../banco/api'
 import {
   type Quotation, type QuotationPaymentTerm, type QuotationAdditionalInfo,
   STATUS_CONFIG, fmtMoney, fmtDate, PAYMENT_METHODS, ivaName, taxBreakdown,
@@ -23,6 +24,8 @@ export default function CotizacionDetailPage() {
   const [success,        setSuccess]        = useState('')
   const [actionBusy,     setActionBusy]     = useState<string | null>(null)
   const [confirmConvert, setConfirmConvert] = useState(false)
+  // Anticipos cobrados ligados a esta cotización (se aplican solos al emitir la factura)
+  const [linkedAdvances, setLinkedAdvances] = useState<any[]>([])
   const [confirmDelete,  setConfirmDelete]  = useState(false)
   const [confirmEmail,   setConfirmEmail]   = useState(false)
 
@@ -38,6 +41,21 @@ export default function CotizacionDetailPage() {
   }
 
   useEffect(() => { load() }, [id])
+
+  // Al abrir la confirmación de emisión, consulta los anticipos con saldo ligados a esta cotización
+  useEffect(() => {
+    if (!confirmConvert) return
+    let alive = true
+    bankApi.listAdvances({ type: 'CUSTOMER', quotation_id: id, limit: 50 })
+      .then((r: any) => {
+        if (!alive) return
+        const rows = (r?.data ?? []).filter((a: any) =>
+          ['AVAILABLE', 'PARTIALLY_APPLIED'].includes(a.status) && Number(a.available_balance) > 0.009)
+        setLinkedAdvances(rows)
+      })
+      .catch(() => { if (alive) setLinkedAdvances([]) })
+    return () => { alive = false }
+  }, [confirmConvert, id])
 
   async function doAction(key: string, fn: () => Promise<any>, msg?: string) {
     setActionBusy(key)
@@ -61,7 +79,13 @@ export default function CotizacionDetailPage() {
     try {
       const result = await quotationsApi.convert(id)
       await load()
-      setSuccess(`Factura emitida · Clave: ${result.access_key}`)
+      const applied = Number(result.advances_applied_total ?? 0)
+      setSuccess(
+        `Factura emitida · Clave: ${result.access_key}` +
+        (applied > 0
+          ? ` · Se aplicaron ${fmtMoney(applied)} de anticipos: el saldo por cobrar de la factura se redujo en ese valor.`
+          : ''),
+      )
     } catch (e: any) {
       setError(e.message || 'Error al convertir')
     } finally {
@@ -428,6 +452,26 @@ export default function CotizacionDetailPage() {
                 <span className="font-mono font-bold text-ink-primary">{fmtMoney(data.total)}</span>
               </div>
             </div>
+            {(() => {
+              const adv = linkedAdvances.reduce((s, a) => s + Number(a.available_balance ?? 0), 0)
+              if (adv <= 0.009) return null
+              const owed = Math.max(0, Number(data.total) - adv)
+              return (
+                <div className="mb-5 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs text-ink-secondary space-y-1">
+                  <p className="font-semibold text-emerald-700 dark:text-emerald-400">
+                    Esta cotización tiene {fmtMoney(adv)} en anticipos cobrados
+                  </p>
+                  <p>
+                    Al emitir la factura se aplicarán automáticamente. La factura sale por el total
+                    ({fmtMoney(data.total)}), el IVA no cambia, y el cliente quedará debiendo{' '}
+                    <b className="font-mono">{fmtMoney(owed)}</b>.
+                  </p>
+                  <p className="text-ink-tertiary">
+                    Anticipos: {linkedAdvances.map(a => `${a.number ?? 'ANT'} (${fmtMoney(a.available_balance)})`).join(', ')}
+                  </p>
+                </div>
+              )
+            })()}
             <div className="flex gap-3">
               <button onClick={() => setConfirmConvert(false)} disabled={actionBusy === 'convert'}
                 className="flex-1 py-2.5 rounded-lg border border-edge text-sm text-ink-secondary hover:text-ink-primary disabled:opacity-50 transition-all">
