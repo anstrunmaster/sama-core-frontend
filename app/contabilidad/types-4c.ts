@@ -260,18 +260,23 @@ export function fmtMoney(n: number | string | null | undefined): string {
   }).format(v as number)
 }
 
+/** "2026-12-19" o "2026-12-19T00:00:00.000Z" = fecha contable sin hora: se muestra tal cual (UTC),
+ *  si no el navegador en Ecuador (UTC-5) la corre al día anterior. */
+const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}(T00:00:00(\.000)?Z)?$/
+const dateTz = (iso: string): { timeZone?: string } => (DATE_ONLY_RE.test(iso) ? { timeZone: 'UTC' } : {})
+
 export function fmtDate(iso: string | null | undefined): string {
   if (!iso) return '—'
   const d = new Date(iso)
   if (isNaN(d.getTime())) return '—'
-  return d.toLocaleDateString('es-EC', { day: '2-digit', month: 'short', year: 'numeric' })
+  return d.toLocaleDateString('es-EC', { day: '2-digit', month: 'short', year: 'numeric', ...dateTz(iso) })
 }
 
 export function fmtDateShort(iso: string | null | undefined): string {
   if (!iso) return '—'
   const d = new Date(iso)
   if (isNaN(d.getTime())) return '—'
-  return d.toLocaleDateString('es-EC', { day: '2-digit', month: '2-digit', year: 'numeric' })
+  return d.toLocaleDateString('es-EC', { day: '2-digit', month: '2-digit', year: 'numeric', ...dateTz(iso) })
 }
 export interface SriPendingDocument extends PendingDocument {
   claveAcceso: string
