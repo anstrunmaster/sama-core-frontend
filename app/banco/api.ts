@@ -118,6 +118,17 @@ export const bankApi = {
     return res.blob()
   },
 
+  /** Movimientos ya registrados que pueden convertirse en anticipo (sin duplicarlos). */
+  listAdvanceCandidates: (type: 'CUSTOMER' | 'SUPPLIER', search?: string) => {
+    const q = new URLSearchParams({ type })
+    if (search?.trim()) q.set('search', search.trim())
+    return request<any>(`/bank/advances/candidate-movements?${q}`)
+  },
+
+  /** Envía por correo el recibo de un anticipo de cliente. */
+  sendAdvanceReceiptEmail: (id: string) =>
+    request<{ sent: boolean; email: string; number: string }>(`/bank/advances/${id}/email`, { method: 'POST' }),
+
   // Listas para el formulario de anticipos
   listCustomersForAdvance: () => request<any>('/customers?limit=500'),
   listSuppliersForAdvance: () => request<any>('/suppliers?limit=500'),

@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
-import { X, Wallet, Loader2, Download, FileText, CheckCircle2 } from 'lucide-react'
+import { X, Wallet, Loader2, Download, FileText, CheckCircle2, Mail, Link2 } from 'lucide-react'
 import { bankApi } from '../api'
 import { type BankAccount } from '../types'
 
@@ -12,6 +12,16 @@ interface Props {
 }
 
 interface Party { id: string; name: string; identification: string }
+interface Candidate {
+  id: string
+  movement_date: string
+  amount: string | number
+  description: string
+  reference: string | null
+  beneficiary: string | null
+  bank_account_id: string
+  bank_account?: { name: string; bank_name: string } | null
+}
 interface QuotationOpt { id: string; number: string; total: number; customer_id: string | null; status: string }
 
 const LBL = 'text-[10px] uppercase tracking-widest text-ink-tertiary font-semibold mb-1.5 block'
@@ -50,6 +60,14 @@ export function BankAdvanceModal({ open, onClose, accounts, onSaved }: Props) {
   const [error, setError]                 = useState('')
   const [saved, setSaved]                 = useState<{ id: string; number: string } | null>(null)
   const [pdfBusy, setPdfBusy]             = useState<'view' | 'download' | null>(null)
+  const [emailBusy, setEmailBusy]         = useState(false)
+  const [emailMsg, setEmailMsg]           = useState('')
+  // Movimiento ya registrado (p. ej. importado del extracto) que se convierte en anticipo
+  const [useExisting, setUseExisting]     = useState(false)
+  const [candidates, setCandidates]       = useState<Candidate[]>([])
+  const [candLoading, setCandLoading]     = useState(false)
+  const [candQuery, setCandQuery]         = useState('')
+  const [movement, setMovement]           = useState<Candidate | null>(null)
 
   // Cargar catálogos y el próximo número al abrir
   useEffect(() => {
@@ -68,7 +86,33 @@ export function BankAdvanceModal({ open, onClose, accounts, onSaved }: Props) {
       .catch(() => setQuotations([]))
   }, [open])
 
+  // Cargar los movimientos candidatos al elegir "usar uno ya registrado" (y al cambiar tipo / búsqueda)
+  useEffect(() => {
+    if (!open || !useExisting) return
+    setCandLoading(true)
+    const t = setTimeout(() => {
+      bankApi.listAdvanceCandidates(type, candQuery)
+        .then(r => setCandidates(asList(r)))
+        .catch(() => setCandidates([]))
+        .finally(() => setCandLoading(false))
+    }, 250)
+    return () => clearTimeout(t)
+  }, [open, useExisting, type, candQuery])
+
+  const pickMovement = (m: Candidate | null) => {
+    setMovement(m)
+    if (m) {
+      setAmount(Number(m.amount).toFixed(2))
+      setMovementDate(String(m.movement_date).slice(0, 10))
+      setBankAccountId(m.bank_account_id)
+      setReference(m.reference ?? '')
+    } else {
+      setAmount(''); setMovementDate(today()); setBankAccountId(''); setReference('')
+    }
+  }
+
   const reset = () => {
+    setUseExisting(false); setCandidates([]); setCandQuery(''); setMovement(null); setEmailBusy(false); setEmailMsg('')
     setType('CUSTOMER'); setBankAccountId(''); setAmount(''); setMovementDate(today())
     setMethod('TRANSFER'); setReference(''); setConcept(''); setAgreedTotal(''); setQuotationId('')
     setParty(null); setPartyQuery(''); setPartyOpen(false); setError(''); setSaved(null); setPdfBusy(null)
@@ -101,11 +145,13 @@ export function BankAdvanceModal({ open, onClose, accounts, onSaved }: Props) {
 
   const changeType = (t: 'CUSTOMER' | 'SUPPLIER') => {
     setType(t); setParty(null); setPartyQuery(''); setQuotationId('')
+    pickMovement(null) // un movimiento elegido solo sirve para el tipo con que se buscó
   }
 
   const handleSave = async () => {
     setError('')
     if (!party)               { setError(isCustomer ? 'Selecciona el cliente de la lista' : 'Selecciona el proveedor de la lista'); return }
+    if (useExisting && !movement) { setError('Selecciona el movimiento que quieres convertir en anticipo'); return }
     if (!bankAccountId)       { setError('Selecciona una cuenta bancaria'); return }
     if (!amt || amt <= 0)     { setError('El monto debe ser mayor a 0'); return }
     if (!movementDate)        { setError('Selecciona una fecha'); return }
@@ -122,7 +168,8 @@ export function BankAdvanceModal({ open, onClose, accounts, onSaved }: Props) {
         counterpart_name: party.name,
         ...(isCustomer ? { customer_id: party.id } : { supplier_id: party.id }),
         payment_method:  method,
-        reference:       isCash ? undefined : reference.trim(),
+        bank_movement_id: useExisting && movement ? movement.id : undefined,
+        reference:       isCash ? undefined : reference.trim() || undefined,
         concept:         concept.trim() || undefined,
         quotation_id:    isCustomer && quotationId ? quotationId : undefined,
         agreed_total:    agreed > 0 ? agreed : undefined,
@@ -154,6 +201,19 @@ export function BankAdvanceModal({ open, onClose, accounts, onSaved }: Props) {
       setError(e.message || 'No se pudo generar el recibo')
     } finally {
       setPdfBusy(null)
+    }
+  }
+
+  const sendEmail = async () => {
+    if (!saved?.id) return
+    setEmailBusy(true); setError(''); setEmailMsg('')
+    try {
+      const r = await bankApi.sendAdvanceReceiptEmail(saved.id)
+      setEmailMsg(`Recibo enviado a ${r.email}`)
+    } catch (e: any) {
+      setError(e.message || 'No se pudo enviar el correo')
+    } finally {
+      setEmailBusy(false)
     }
   }
 
@@ -195,6 +255,13 @@ export function BankAdvanceModal({ open, onClose, accounts, onSaved }: Props) {
                 Descargar PDF
               </button>
             </div>
+            {isCustomer && (
+              <button onClick={sendEmail} disabled={emailBusy || !!emailMsg}
+                className="w-full py-2.5 rounded-lg border border-blue-500/30 bg-blue-500/10 text-sm font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-500/20 disabled:opacity-60 transition-all flex items-center justify-center gap-2">
+                {emailBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : emailMsg ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Mail className="w-3.5 h-3.5" />}
+                {emailMsg || 'Enviar recibo por email al cliente'}
+              </button>
+            )}
             <button onClick={handleClose}
               className="w-full py-2.5 rounded-lg border border-edge text-sm text-ink-secondary hover:text-ink-primary hover:border-edge-strong transition-all">
               Cerrar
@@ -227,6 +294,64 @@ export function BankAdvanceModal({ open, onClose, accounts, onSaved }: Props) {
                   </button>
                 ))}
               </div>
+            </div>
+
+            {/* Origen del movimiento: nuevo o uno ya registrado */}
+            <div>
+              <label className={LBL}>Movimiento bancario</label>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { v: false, label: 'Registrar uno nuevo', sub: 'Aún no está en el banco del sistema' },
+                  { v: true,  label: 'Usar uno ya registrado', sub: 'Ya lo importé o lo registré' },
+                ].map(o => (
+                  <button key={String(o.v)} onClick={() => { setUseExisting(o.v); if (!o.v) pickMovement(null) }}
+                    className={`py-2.5 px-3 rounded-xl text-left transition-all border ${
+                      useExisting === o.v
+                        ? 'bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400'
+                        : 'bg-edge-subtle border-edge text-ink-tertiary hover:text-ink-primary'
+                    }`}>
+                    <p className="text-xs font-semibold">{o.label}</p>
+                    <p className="text-[10px] opacity-70 mt-0.5">{o.sub}</p>
+                  </button>
+                ))}
+              </div>
+
+              {useExisting && (
+                <div className="mt-3 space-y-2">
+                  <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-300 flex gap-2">
+                    <Link2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                    <span>
+                      Elige el {isCustomer ? 'depósito o transferencia recibida' : 'pago o transferencia enviada'} que ya está en el sistema.
+                      <strong> No se crea otro movimiento ni cambia el saldo del banco</strong>: solo se marca como anticipo.
+                      Si ya fue conciliado con una factura, no aparecerá aquí.
+                    </span>
+                  </div>
+                  <input type="text" value={candQuery} onChange={e => setCandQuery(e.target.value)}
+                    placeholder="Buscar por descripción, referencia o nombre…" className="field w-full" />
+                  <div className="rounded-lg border border-edge max-h-48 overflow-y-auto divide-y divide-edge-subtle">
+                    {candLoading ? (
+                      <p className="px-3 py-3 text-xs text-ink-tertiary flex items-center gap-2"><Loader2 className="w-3 h-3 animate-spin" /> Buscando…</p>
+                    ) : candidates.length === 0 ? (
+                      <p className="px-3 py-3 text-xs text-ink-tertiary">
+                        No hay {isCustomer ? 'ingresos' : 'pagos'} pendientes sin conciliar. Importa el extracto primero o registra uno nuevo.
+                      </p>
+                    ) : candidates.map(c => (
+                      <button key={c.id} onClick={() => pickMovement(movement?.id === c.id ? null : c)}
+                        className={`w-full text-left px-3 py-2 transition-colors ${movement?.id === c.id ? 'bg-amber-500/10' : 'hover:bg-edge-subtle'}`}>
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-xs font-medium text-ink-primary truncate">{c.description}</span>
+                          <span className="text-xs font-mono font-semibold text-ink-primary shrink-0">{money(Number(c.amount))}</span>
+                        </div>
+                        <div className="text-[10px] text-ink-tertiary mt-0.5 flex gap-2 flex-wrap">
+                          <span>{String(c.movement_date).slice(0, 10)}</span>
+                          {c.reference && <span>Ref. {c.reference}</span>}
+                          {c.bank_account && <span>{c.bank_account.name}</span>}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Cliente / Proveedor (del sistema) */}
@@ -292,7 +417,7 @@ export function BankAdvanceModal({ open, onClose, accounts, onSaved }: Props) {
               <div>
                 <label className={LBL}>Monto *</label>
                 <input type="number" min="0.01" step="0.01" value={amount} onChange={e => setAmount(e.target.value)}
-                  placeholder="0.00" className="field w-full text-right" />
+                  disabled={!!movement} placeholder="0.00" className="field w-full text-right disabled:opacity-60" />
               </div>
               <div>
                 <label className={LBL}>Total pactado</label>
@@ -301,7 +426,7 @@ export function BankAdvanceModal({ open, onClose, accounts, onSaved }: Props) {
               </div>
               <div>
                 <label className={LBL}>Fecha *</label>
-                <input type="date" value={movementDate} onChange={e => setMovementDate(e.target.value)} className="field w-full" />
+                <input type="date" value={movementDate} onChange={e => setMovementDate(e.target.value)} disabled={!!movement} className="field w-full disabled:opacity-60" />
               </div>
             </div>
             {pending !== null && (
@@ -338,7 +463,7 @@ export function BankAdvanceModal({ open, onClose, accounts, onSaved }: Props) {
               </div>
               <div>
                 <label className={LBL}>N.º de referencia {isCash ? '' : '*'}</label>
-                <input type="text" maxLength={100} value={isCash ? '' : reference} disabled={isCash}
+                <input type="text" maxLength={100} value={isCash ? '' : reference} disabled={isCash || !!movement?.reference}
                   onChange={e => setReference(e.target.value)}
                   placeholder={isCash ? 'No aplica' : 'N.º de transferencia / cheque / lote'}
                   className="field w-full disabled:opacity-50" />
@@ -348,7 +473,7 @@ export function BankAdvanceModal({ open, onClose, accounts, onSaved }: Props) {
             {/* Cuenta bancaria */}
             <div>
               <label className={LBL}>{isCash ? 'Caja / cuenta *' : 'Cuenta bancaria *'}</label>
-              <select value={bankAccountId} onChange={e => setBankAccountId(e.target.value)} className="field w-full">
+              <select value={bankAccountId} onChange={e => setBankAccountId(e.target.value)} disabled={!!movement} className="field w-full disabled:opacity-60">
                 <option value="">Seleccionar cuenta...</option>
                 {accounts.map(a => (
                   <option key={a.id} value={a.id}>{a.name} — {a.bank_name}</option>

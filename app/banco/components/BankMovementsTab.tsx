@@ -3,7 +3,7 @@ import { useEffect, useState, useCallback } from 'react'
 import {
     Plus, Search, ArrowDownLeft, ArrowUpRight, Check, EyeOff,
   Clock, Trash2, MoreVertical, AlertCircle, RefreshCw, ChevronDown, ChevronUp,
-  Pencil, X, Save, Wallet, Download,
+  Pencil, X, Save, Wallet, Download, Mail,
 } from 'lucide-react'
 import { bankApi, fmtMoney, fmtDate } from '../api'
 import {
@@ -77,6 +77,9 @@ export function BankMovementsTab({ accounts, refreshKey, onChange }: Props) {
   const [accountOptions, setAccountOptions] = useState<AccountOption[]>([])
   const [savingLine, setSavingLine] = useState(false)
   const [advanceOpen, setAdvanceOpen] = useState(false)
+  // Envío del recibo de anticipo por correo: id en curso y último resultado
+  const [mailBusyId, setMailBusyId] = useState<string | null>(null)
+  const [mailResult, setMailResult] = useState<{ id: string; ok: boolean; text: string } | null>(null)
 
   const loadMovements = useCallback(async () => {
     setLoading(true)
@@ -511,7 +514,7 @@ const saveEditLine = async () => {
                                     {adv.notes && <DetailRow label="Notas" value={adv.notes} />}
                                   </div>
                                   {adv.status !== 'CANCELLED' && (
-                                    <div className="px-4 py-2.5 border-t border-amber-500/10">
+                                    <div className="px-4 py-2.5 border-t border-amber-500/10 flex items-center gap-2 flex-wrap">
                                       <button
                                         onClick={async () => {
                                           try {
@@ -526,6 +529,28 @@ const saveEditLine = async () => {
                                       >
                                         <Download className="w-3 h-3" /> Recibo PDF
                                       </button>
+                                      {adv.type === 'CUSTOMER' && (
+                                        <button
+                                          disabled={mailBusyId === adv.id}
+                                          onClick={async () => {
+                                            setMailBusyId(adv.id); setMailResult(null)
+                                            try {
+                                              const r = await bankApi.sendAdvanceReceiptEmail(adv.id)
+                                              setMailResult({ id: adv.id, ok: true, text: `Recibo enviado a ${r.email}` })
+                                            } catch (e: any) {
+                                              setMailResult({ id: adv.id, ok: false, text: e.message || 'No se pudo enviar el correo' })
+                                            } finally { setMailBusyId(null) }
+                                          }}
+                                          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 text-xs font-medium hover:bg-blue-500/20 disabled:opacity-50 transition-all"
+                                        >
+                                          <Mail className="w-3 h-3" /> {mailBusyId === adv.id ? 'Enviando…' : 'Enviar por email'}
+                                        </button>
+                                      )}
+                                      {mailResult && mailResult.id === adv.id && (
+                                        <span className={`text-xs ${mailResult.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
+                                          {mailResult.text}
+                                        </span>
+                                      )}
                                     </div>
                                   )}
                                 </div>
