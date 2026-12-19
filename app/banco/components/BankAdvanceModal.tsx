@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { X, Wallet, Loader2, Download, FileText, CheckCircle2, Mail, Link2 } from 'lucide-react'
 import { bankApi } from '../api'
 import { type BankAccount } from '../types'
@@ -68,6 +68,23 @@ export function BankAdvanceModal({ open, onClose, accounts, onSaved }: Props) {
   const [candLoading, setCandLoading]     = useState(false)
   const [candQuery, setCandQuery]         = useState('')
   const [movement, setMovement]           = useState<Candidate | null>(null)
+  const [autoParty, setAutoParty]         = useState(false) // cliente/proveedor sugerido desde el movimiento
+  const partyRef = useRef<HTMLDivElement>(null)
+
+  // Cerrar la lista de clientes/proveedores al hacer clic fuera o con Escape
+  useEffect(() => {
+    if (!partyOpen) return
+    const onDown = (e: MouseEvent) => {
+      if (partyRef.current && !partyRef.current.contains(e.target as Node)) setPartyOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPartyOpen(false) }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [partyOpen])
 
   // Cargar catálogos y el próximo número al abrir
   useEffect(() => {
@@ -99,15 +116,35 @@ export function BankAdvanceModal({ open, onClose, accounts, onSaved }: Props) {
     return () => clearTimeout(t)
   }, [open, useExisting, type, candQuery])
 
+  const norm = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+
+  // Sugiere la contraparte a partir del movimiento: por el beneficiario/pagador o,
+  // si no hay, por un único nombre del catálogo que aparezca en la descripción.
+  const suggestParty = (m: Candidate, list: Party[]): Party | null => {
+    const ben = m.beneficiary ? norm(m.beneficiary) : ''
+    if (ben) {
+      const exact = list.filter(p => norm(p.name) === ben)
+      if (exact.length === 1) return exact[0]
+    }
+    const desc = norm(m.description || '')
+    const inDesc = list.filter(p => norm(p.name).length >= 5 && desc.includes(norm(p.name)))
+    return inDesc.length === 1 ? inDesc[0] : null
+  }
+
   const pickMovement = (m: Candidate | null) => {
     setMovement(m)
+    setAutoParty(false)
     if (m) {
       setAmount(Number(m.amount).toFixed(2))
       setMovementDate(String(m.movement_date).slice(0, 10))
       setBankAccountId(m.bank_account_id)
       setReference(m.reference ?? '')
+      // Datos del movimiento: el concepto y la persona ya vienen de ahí; el usuario solo los confirma
+      setConcept(m.description?.slice(0, 300) ?? '')
+      const guess = suggestParty(m, isCustomer ? customers : suppliers)
+      if (guess) { setParty(guess); setPartyQuery(''); setAutoParty(true); setQuotationId('') }
     } else {
-      setAmount(''); setMovementDate(today()); setBankAccountId(''); setReference('')
+      setAmount(''); setMovementDate(today()); setBankAccountId(''); setReference(''); setConcept('')
     }
   }
 
@@ -355,12 +392,12 @@ export function BankAdvanceModal({ open, onClose, accounts, onSaved }: Props) {
             </div>
 
             {/* Cliente / Proveedor (del sistema) */}
-            <div className="relative">
+            <div className="relative" ref={partyRef}>
               <label className={LBL}>{isCustomer ? 'Cliente *' : 'Proveedor *'}</label>
               {party ? (
                 <div className="field w-full flex items-center justify-between">
                   <span className="text-sm truncate">{party.name} <span className="text-ink-tertiary">· {party.identification}</span></span>
-                  <button onClick={() => { setParty(null); setPartyQuery(''); setQuotationId('') }} className="text-ink-tertiary hover:text-ink-primary ml-2">
+                  <button onClick={() => { setParty(null); setPartyQuery(''); setQuotationId(''); setAutoParty(false) }} className="text-ink-tertiary hover:text-ink-primary ml-2">
                     <X className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -390,6 +427,15 @@ export function BankAdvanceModal({ open, onClose, accounts, onSaved }: Props) {
                   )}
                 </>
               )}
+              {movement && (
+                <p className={`mt-1 text-[11px] ${autoParty ? 'text-emerald-600 dark:text-emerald-400' : party ? 'text-ink-tertiary' : 'text-amber-700 dark:text-amber-300'}`}>
+                  {autoParty
+                    ? `Sugerido a partir del movimiento (${movement.beneficiary || 'descripción'}). Verifica que sea ${isCustomer ? 'el cliente' : 'el proveedor'} correcto.`
+                    : party
+                      ? ''
+                      : `No pudimos identificar ${isCustomer ? 'al cliente' : 'al proveedor'} en este movimiento: selecciónalo de la lista.`}
+                </p>
+              )}
             </div>
 
             {/* Cotización (opcional, solo cliente) */}
@@ -410,6 +456,11 @@ export function BankAdvanceModal({ open, onClose, accounts, onSaved }: Props) {
               <label className={LBL}>Concepto (se imprime en el recibo)</label>
               <input type="text" maxLength={300} value={concept} onChange={e => setConcept(e.target.value)}
                 placeholder="Anticipo por Desarrollo Web…" className="field w-full" />
+              {movement && (
+                <p className="mt-1 text-[11px] text-ink-tertiary">
+                  Tomado de la descripción del movimiento. Edítalo si quieres que el recibo diga otra cosa.
+                </p>
+              )}
             </div>
 
             {/* Monto, total pactado, fecha */}
