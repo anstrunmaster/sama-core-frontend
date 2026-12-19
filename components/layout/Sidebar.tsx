@@ -80,6 +80,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: '/products',   label: 'Productos', icon: Package,  module: 'inventario.productos' },
       { href: '/inventory',  label: 'Stock',     icon: BarChart2, module: 'inventario.stock' },
+      { href: '/inventory/conciliacion', label: 'Conciliación', icon: Scale, module: 'inventario.stock' },
       { href: '/warehouses', label: 'Bodegas',   icon: Warehouse, module: 'inventario.bodegas' },
       { href: '/categories',  label: 'Categorías',  icon: Tag,       module: 'inventario.categorias' },
     ],
