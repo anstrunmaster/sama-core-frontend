@@ -57,6 +57,8 @@ export default function NotasDebitoPage() {
   const [pagination, setPagination] = useState<Pagination>({ page: 1, limit: 20, total: 0, totalPages: 0 })
   const [loading, setLoading]       = useState(true)
   const [search, setSearch]         = useState('')
+  const [refreshing, setRefreshing] = useState<string | null>(null)
+  const [refreshMsg, setRefreshMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [downloading, setDownloading] = useState<string | null>(null)
   const [error, setError]           = useState('')
 
@@ -83,6 +85,24 @@ export default function NotasDebitoPage() {
   }, [branchId])
 
   useEffect(() => { fetchNotes(1) }, [fetchNotes])
+
+  // Reconsulta al SRI una nota que quedó sin autorizar y, si ya está autorizada, genera su asiento.
+  const refreshAuth = async (id: string) => {
+    setRefreshing(id); setRefreshMsg(null)
+    try {
+      const res = await fetch(`${API_URL}/debit-notes/${id}/refresh-authorization`, { method: 'POST', credentials: 'include' })
+      const data = await res.json()
+      const p = data.data ?? data
+      if (p.success) {
+        setRefreshMsg({ ok: true, text: 'La nota de débito ya está autorizada por el SRI.' + (p.accounting && p.accounting !== 'POSTED' ? ` Contabilidad: ${p.accounting}` : '') })
+      } else {
+        setRefreshMsg({ ok: false, text: p.message || p.error || 'No se pudo consultar el SRI.' })
+      }
+      await fetchNotes(pagination.page)
+    } catch { setRefreshMsg({ ok: false, text: 'Error de conexión al reconsultar el SRI.' }) }
+    finally { setRefreshing(null) }
+  }
+
 
   const downloadPdf = async (note: DebitNote) => {
     setDownloading(note.id + '-pdf')
@@ -174,6 +194,11 @@ export default function NotasDebitoPage() {
 
         {/* Table */}
         <div className="card overflow-hidden">
+          {refreshMsg && (
+            <div className={`mx-4 mt-4 px-3 py-2 rounded-lg border text-xs ${refreshMsg.ok ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-400' : 'bg-amber-500/10 border-amber-500/20 text-amber-700 dark:text-amber-400'}`}>
+              {refreshMsg.text}
+            </div>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead className="bg-surface-raised">
@@ -237,6 +262,14 @@ export default function NotasDebitoPage() {
                     </td>
                     <td className="px-4 py-3.5">{statusBadge(note.sri_status)}</td>
                     <td className="px-4 py-3.5">
+                      {note.sri_status !== 'AUTORIZADO' && (
+                        <button onClick={() => refreshAuth(note.id)} disabled={refreshing === note.id}
+                          title="Volver a preguntar al SRI si ya autorizó esta nota"
+                          className="mb-1.5 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-medium hover:bg-emerald-500/20 disabled:opacity-50 transition-all">
+                          <RefreshCw className={`w-3 h-3 ${refreshing === note.id ? 'animate-spin' : ''}`} />
+                          Reconsultar SRI
+                        </button>
+                      )}
                       <button onClick={() => downloadPdf(note)} disabled={!!downloading || !note.xml_s3_url}
                           title="Descargar PDF (RIDE)"
                           className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 text-xs font-medium hover:bg-blue-500/20 disabled:opacity-50 transition-all">
