@@ -7,6 +7,8 @@
  *   - Devuelve directamente el `.data` (TransformInterceptor del backend)
  */
 
+import type { BankOpeningPlan } from './types'
+
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ||
   'https://d16rb4jhhui7p6.cloudfront.net/api/v1'
@@ -159,6 +161,14 @@ export const bankApi = {
 
   // Resumen
   getSummary: () => request<any>('/bank/summary'),
+
+  // Conciliación con contabilidad (saldo inicial de bancos)
+  getOpeningBalancePlan: () => request<BankOpeningPlan>('/bank/reconciliation/opening-balance'),
+  registerOpeningBalance: (counterpart_account_id: string) =>
+    request<{ generated: Array<{ entry_number: string; amount: number; account: string }>; total: number; counterpart: string }>(
+      '/bank/reconciliation/opening-balance',
+      { method: 'POST', body: JSON.stringify({ counterpart_account_id }) },
+    ),
 }
 
 export function fmtMoney(value: number | string, currency = 'USD') {
@@ -171,7 +181,11 @@ export function fmtMoney(value: number | string, currency = 'USD') {
 }
 
 export function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString('es-EC', {
+  // Las fechas sin hora llegan como medianoche UTC ('2026-12-19T00:00:00.000Z'); en Guayaquil (UTC-5)
+  // new Date() las mostraba un día antes. Si es medianoche UTC exacta, se formatea sin zona horaria.
+  const dateOnly = /^(\d{4}-\d{2}-\d{2})(T00:00:00(\.0+)?Z)?$/.exec(iso || '')
+  const d = dateOnly ? new Date(`${dateOnly[1]}T12:00:00`) : new Date(iso)
+  return d.toLocaleDateString('es-EC', {
     day: '2-digit', month: 'short', year: 'numeric',
   })
 }

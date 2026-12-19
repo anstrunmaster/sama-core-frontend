@@ -129,3 +129,28 @@ export interface ReconcilablePurchase {
     identification: string
   } | null
 }
+
+// ─── Conciliación con contabilidad ───────────────────────────────
+export interface BankLedgerGroup {
+  ledger_account: { id: string; code: string; name: string }
+  bank_accounts: Array<{ id: string; name: string; bank_name: string; opening_balance: number; current_balance: number }>
+  opening_total: number
+  bank_balance: number
+  ledger_balance: number
+  difference: number
+  unposted_count: number
+  ignored_count: number
+  unposted_net: number
+  amount: number
+  excess_ledger: number
+  blocked: boolean
+}
+export interface BankOpeningPlan {
+  groups: BankLedgerGroup[]
+  unlinked_accounts: Array<{ id: string; name: string; balance: number }>
+  blocked: boolean
+  blocked_reason: string | null
+  total: number
+  entries_count: number
+  warnings: Array<{ code: string; message: string }>
+}
