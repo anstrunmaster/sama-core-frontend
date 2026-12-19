@@ -2,6 +2,7 @@
 import { DashboardLayout } from '@/components/layout/DashboardLayout'
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
+import { accountsApi } from '../contabilidad/cuentas/api'
 import {
   RefreshCw, ChevronLeft, Search,
   AlertTriangle, Package, Plus, X, Save,
@@ -56,6 +57,10 @@ export default function InventoryPage() {
   const [lines, setLines]                   = useState<IngresoLine[]>([emptyLine()])
   const [saving, setSaving]                 = useState(false)
   const [modalError, setModalError]         = useState('')
+  // Motivo del ingreso: decide contra qué cuenta se acredita el inventario que entra.
+  const [reason, setReason]                 = useState<'' | 'OPENING' | 'ADJUSTMENT'>('')
+  const [counterpart, setCounterpart]       = useState('')
+  const [equityAccounts, setEquityAccounts] = useState<Array<{ id: string; code: string; name: string }>>([])
 
   const fetchWarehouses = useCallback(async () => {
     try {
@@ -102,7 +107,17 @@ export default function InventoryPage() {
     setModalWarehouse(warehouses[0]?.id ?? '')
     setLines([emptyLine()])
     setModalError('')
+    setReason('')
+    setCounterpart('')
     setShowModal(true)
+    if (equityAccounts.length === 0) {
+      accountsApi.list({ account_type: 'EQUITY', only_movement: true })
+        .then((list: any) => {
+          const arr = (Array.isArray(list) ? list : list?.items ?? list?.data ?? []) as any[]
+          setEquityAccounts(arr.filter(a => a.account_type === 'EQUITY' && a.allows_movement && a.is_active))
+        })
+        .catch(() => {})
+    }
   }
 
   const setLine = (i: number, field: keyof IngresoLine, value: string) =>
@@ -117,6 +132,8 @@ export default function InventoryPage() {
     const validLines = lines.filter(l => l.product_id && l.quantity)
     if (validLines.length === 0) { setModalError('Agrega al menos un producto con cantidad'); return }
     if (validLines.find(l => Number(l.quantity) <= 0)) { setModalError('La cantidad debe ser mayor a 0'); return }
+    if (!reason) { setModalError('Indica el motivo del ingreso (saldo inicial o sobrante/ajuste)'); return }
+    if (reason === 'OPENING' && !counterpart) { setModalError('Elige la cuenta de patrimonio contra la que se registra el saldo inicial'); return }
 
     setSaving(true)
     const warnings: string[] = []
@@ -131,6 +148,7 @@ export default function InventoryPage() {
             warehouse_id: modalWarehouse,
             type:         'PURCHASE',
             quantity:     Number(line.quantity),
+            ...(reason === 'OPENING' && { counterpart_account_id: counterpart }),
             ...(line.unit_cost !== '' && { unit_cost: Number(line.unit_cost) }),
             ...(line.notes && { notes: line.notes }),
           }),
@@ -340,10 +358,35 @@ export default function InventoryPage() {
               </div>
 
               <div className="mb-4 px-3 py-2.5 rounded-lg bg-blue-500/10 border border-blue-500/20 text-xs text-ink-secondary">
-                <strong>Esto no es una compra.</strong> Usa este ingreso para saldo inicial o mercadería sin factura. Para compras a proveedores usa
+                <strong>Esto no es una compra.</strong> Para compras a proveedores usa
                 {' '}<strong>Compras → Recibir mercadería</strong>, que registra el costo y el asiento automáticamente.
                 Si indicas el <strong>costo unitario</strong> se actualiza el costo promedio del producto; si no, se valora al costo vigente.
-                El asiento contable solo se genera si la categoría del producto tiene cuenta de <strong>Inventario</strong> y de <strong>Ajuste de inventario</strong>.
+                El asiento solo se genera si la categoría tiene cuenta de <strong>Inventario</strong> (y de <strong>Ajuste</strong> si el motivo es sobrante/ajuste).
+              </div>
+
+              {/* Motivo */}
+              <div className="mb-5">
+                <label className="block text-xs font-medium text-ink-secondary mb-1.5">Motivo del ingreso *</label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button type="button" onClick={() => setReason('OPENING')}
+                    className={`text-left rounded-lg border px-3 py-2.5 text-xs transition-all ${reason === 'OPENING' ? 'border-blue-500 bg-blue-500/10' : 'border-edge hover:border-edge-strong'}`}>
+                    <div className="font-semibold text-ink-primary">Saldo inicial</div>
+                    <div className="text-ink-tertiary mt-0.5">Mercadería que ya tenías antes de usar el sistema. Se registra contra Patrimonio y <strong>no afecta tu utilidad</strong>.</div>
+                  </button>
+                  <button type="button" onClick={() => setReason('ADJUSTMENT')}
+                    className={`text-left rounded-lg border px-3 py-2.5 text-xs transition-all ${reason === 'ADJUSTMENT' ? 'border-blue-500 bg-blue-500/10' : 'border-edge hover:border-edge-strong'}`}>
+                    <div className="font-semibold text-ink-primary">Sobrante o ajuste</div>
+                    <div className="text-ink-tertiary mt-0.5">Encontraste más mercadería de la registrada. Se acredita la cuenta de ajuste de la categoría y <strong>sí afecta tu utilidad</strong>.</div>
+                  </button>
+                </div>
+                {reason === 'OPENING' && (
+                  <div className="mt-2">
+                    <select value={counterpart} onChange={e => setCounterpart(e.target.value)} className="field">
+                      <option value="">Cuenta de patrimonio (Capital, Utilidades acumuladas…)</option>
+                      {equityAccounts.map(a => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+                    </select>
+                  </div>
+                )}
               </div>
 
               {/* Líneas */}
