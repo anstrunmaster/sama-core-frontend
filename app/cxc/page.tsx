@@ -164,7 +164,7 @@ export default function CxCPage() {
             <table className="w-full">
               <thead className="bg-surface-raised">
                 <tr className="border-b border-edge-subtle">
-                  {['Factura','Cliente','Fecha','Total','Cobrado','Retenido','Saldo','Antigüedad',''].map(h => (
+                  {['Factura','Cliente','Fecha','Total','Cobrado','Retenido','N. crédito','Saldo','Antigüedad',''].map(h => (
                     <th key={h} className="text-left px-4 py-3 text-[10px] font-semibold uppercase tracking-widest text-ink-tertiary whitespace-nowrap">{h}</th>
                   ))}
                 </tr>
@@ -180,7 +180,7 @@ export default function CxCPage() {
                   ))
                 ) : rows.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="px-4 py-16 text-center">
+                    <td colSpan={10} className="px-4 py-16 text-center">
                       <CheckCircle2 className="w-10 h-10 text-green-500 mx-auto mb-3" />
                       <p className="text-sm font-medium text-ink-primary mb-1">
                         {bucket || search ? 'Sin resultados para los filtros aplicados' : '¡Sin cartera pendiente!'}
@@ -205,6 +205,10 @@ export default function CxCPage() {
                       <td className="px-4 py-3.5 text-sm font-mono text-ink-primary whitespace-nowrap">{fmtMoney(r.total)}</td>
                       <td className="px-4 py-3.5 text-sm font-mono text-green-600 dark:text-green-400 whitespace-nowrap">{r.paid > 0 ? fmtMoney(r.paid) : '—'}</td>
                       <td className="px-4 py-3.5 text-sm font-mono text-amber-600 dark:text-amber-400 whitespace-nowrap">{r.withheld > 0 ? fmtMoney(r.withheld) : '—'}</td>
+                      <td className="px-4 py-3.5 text-sm font-mono text-rose-600 dark:text-rose-400 whitespace-nowrap" title="Notas de crédito autorizadas: restan del saldo de esta factura">
+                        {(r.credited ?? 0) > 0 ? fmtMoney(r.credited ?? 0) : '—'}
+                        {(r.debited ?? 0) > 0 && <span className="block text-[10px] text-ink-tertiary" title="Notas de débito: suman al saldo">+ ND {fmtMoney(r.debited ?? 0)}</span>}
+                      </td>
                       <td className="px-4 py-3.5 whitespace-nowrap">
                         <span className="text-sm font-bold text-ink-primary tabular-nums">{fmtMoney(r.balance)}</span>
                       </td>

@@ -71,6 +71,8 @@ export interface ReceivableRow {
   total:       number
   paid:        number
   withheld:    number
+  credited?:   number
+  debited?:    number
   balance:     number
   days_age:    number
   /** current | 1_30 | 31_60 | 61_90 | 90_plus */
