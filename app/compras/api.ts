@@ -169,7 +169,11 @@ export function fmtMoney(value: number | string, currency = 'USD') {
 }
 
 export function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString('es-EC', {
+  // Las fechas sin hora llegan como medianoche UTC ('2026-12-19T00:00:00.000Z'); en Guayaquil (UTC-5)
+  // new Date() las mostraba un día antes. Si es medianoche UTC exacta, se formatea sin zona horaria.
+  const dateOnly = /^(\d{4}-\d{2}-\d{2})(T00:00:00(\.0+)?Z)?$/.exec(iso || '')
+  const d = dateOnly ? new Date(`${dateOnly[1]}T12:00:00`) : new Date(iso)
+  return d.toLocaleDateString('es-EC', {
     day: '2-digit', month: 'short', year: 'numeric',
   })
 }

@@ -199,8 +199,9 @@ export default function PurchaseDetailPage() {
     setActionLoading('register')
     setError('')
     try {
-      const updated = await purchasesApi.register(purchase.id)
-      setPurchase(updated)
+      await purchasesApi.register(purchase.id)
+      // Se recarga el detalle completo (con líneas): la respuesta de register no siempre las trae.
+      setPurchase(await purchasesApi.getById(purchase.id))
     } catch (e: any) {
       setError(e.message || 'Error al contabilizar')
     } finally {
@@ -214,8 +215,8 @@ export default function PurchaseDetailPage() {
     setActionLoading('annul')
     setError('')
     try {
-      const updated = await purchasesApi.annul(purchase.id)
-      setPurchase(updated)
+      await purchasesApi.annul(purchase.id)
+      setPurchase(await purchasesApi.getById(purchase.id))
     } catch (e: any) {
       setError(e.message || 'Error al anular')
     } finally {
@@ -1212,9 +1213,10 @@ export default function PurchaseDetailPage() {
           purchase={purchase}
           bankAccounts={bankAccounts}
           onClose={() => setPayModalOpen(false)}
-          onPaid={(updated) => {
-            setPurchase(updated)
+          onPaid={async (updated) => {
             setPayModalOpen(false)
+            try { setPurchase(await purchasesApi.getById(updated?.id ?? purchase.id)) }
+            catch { setPurchase(updated) }
           }}
         />
       )}
