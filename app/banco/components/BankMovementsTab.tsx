@@ -81,6 +81,9 @@ export function BankMovementsTab({ accounts, refreshKey, onChange }: Props) {
   const [mailBusyId, setMailBusyId] = useState<string | null>(null)
   const [mailResult, setMailResult] = useState<{ id: string; ok: boolean; text: string } | null>(null)
   const [revertBusyId, setRevertBusyId] = useState<string | null>(null)
+  // Confirmación en pantalla (sin cuadros del navegador) y error de la reversión
+  const [revertConfirmId, setRevertConfirmId] = useState<string | null>(null)
+  const [revertError, setRevertError] = useState<string | null>(null)
 
   const loadMovements = useCallback(async () => {
     setLoading(true)
@@ -525,23 +528,45 @@ const saveEditLine = async () => {
                                             Factura <span className="font-mono">{a.invoice ? `${a.invoice.establishment}-${a.invoice.emission_point}-${a.invoice.sequential}` : '—'}</span>
                                             {' · '}<span className="font-mono font-semibold">{fmtMoney(a.amount)}</span>
                                           </span>
-                                          <button
-                                            disabled={revertBusyId === a.id}
-                                            onClick={async () => {
-                                              if (!confirm('¿Revertir esta aplicación? El anticipo recupera su saldo y la factura vuelve a quedar con ese valor por cobrar. Se reversa también el asiento contable.')) return
-                                              setRevertBusyId(a.id)
-                                              try {
-                                                await bankApi.reverseAdvanceApplication(a.id, 'Reversión manual desde Banco')
-                                                await loadMovements()
-                                              } catch (e: any) {
-                                                alert(e.message || 'No se pudo revertir la aplicación')
-                                              } finally { setRevertBusyId(null) }
-                                            }}
-                                            className="px-2 py-1 rounded-md border border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/10 disabled:opacity-50">
-                                            {revertBusyId === a.id ? 'Revirtiendo…' : 'Revertir'}
-                                          </button>
+                                          {revertConfirmId === a.id ? (
+                                            <span className="flex items-center gap-1.5">
+                                              <button
+                                                disabled={revertBusyId === a.id}
+                                                onClick={async () => {
+                                                  setRevertBusyId(a.id); setRevertError(null)
+                                                  try {
+                                                    await bankApi.reverseAdvanceApplication(a.id, 'Reversión manual desde Banco')
+                                                    setRevertConfirmId(null)
+                                                    await loadMovements()
+                                                  } catch (e: any) {
+                                                    setRevertError(e.message || 'No se pudo revertir la aplicación')
+                                                  } finally { setRevertBusyId(null) }
+                                                }}
+                                                className="px-2 py-1 rounded-md bg-red-600 text-white font-medium hover:bg-red-700 disabled:opacity-50">
+                                                {revertBusyId === a.id ? 'Revirtiendo…' : 'Sí, revertir'}
+                                              </button>
+                                              <button
+                                                disabled={revertBusyId === a.id}
+                                                onClick={() => { setRevertConfirmId(null); setRevertError(null) }}
+                                                className="px-2 py-1 rounded-md border border-edge text-ink-secondary hover:text-ink-primary">
+                                                No
+                                              </button>
+                                            </span>
+                                          ) : (
+                                            <button
+                                              onClick={() => { setRevertConfirmId(a.id); setRevertError(null) }}
+                                              className="px-2 py-1 rounded-md border border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/10">
+                                              Revertir
+                                            </button>
+                                          )}
                                         </div>
                                       ))}
+                                      {revertConfirmId && (
+                                        <p className="text-[11px] text-ink-tertiary">
+                                          Al revertir, el anticipo recupera su saldo, la factura vuelve a quedar con ese valor por cobrar y se reversa el asiento contable.
+                                        </p>
+                                      )}
+                                      {revertError && <p className="text-[11px] text-red-600 dark:text-red-400">{revertError}</p>}
                                     </div>
                                   )}
                                   {adv.type === 'CUSTOMER' && adv.status !== 'CANCELLED' && available > 0.009 && (
