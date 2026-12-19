@@ -192,18 +192,27 @@ export interface AccountingMapping {
 
 export interface PendingDocument {
   id: string
-  type: 'INVOICE' | 'PURCHASE'
+  type: 'INVOICE' | 'PURCHASE' | 'INVENTORY_MOVEMENT'
   number: string
   issue_date: string | null
   counterpart_id: string | null
   total: number
   status: string | null
   customer?: string
+  /** Solo movimientos manuales de inventario */
+  direction?: 'IN' | 'OUT'
+  quantity?: number
+  warehouse?: string | null
+  notes?: string | null
+  category?: string | null
+  can_generate?: boolean
+  blocked_reason?: string | null
 }
 
 export interface PendingSummary {
   invoices: { count: number; total: number }
   purchases: { count: number; total: number }
+  inventory_movements?: { count: number; total: number }
 }
 
 export interface BatchResult {

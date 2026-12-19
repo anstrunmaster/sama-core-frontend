@@ -60,16 +60,22 @@ export const pendingApi = {
   purchases: (limit = 100): Promise<PendingDocument[]> =>
     request(`/accounting/pending/purchases?limit=${limit}`),
 
+  inventoryMovements: (limit = 100): Promise<PendingDocument[]> =>
+    request(`/accounting/pending/inventory-movements?limit=${limit}`),
+
+  generateInventoryMovement: (id: string): Promise<{ entry_number: string }> =>
+    request(`/accounting/pending/generate/inventory-movement/${id}`, { method: 'POST' }),
+
   generateInvoice: (id: string): Promise<{ entry_number: string }> =>
     request(`/accounting/pending/generate/invoice/${id}`, { method: 'POST' }),
 
   generatePurchase: (id: string): Promise<{ entry_number: string }> =>
     request(`/accounting/pending/generate/purchase/${id}`, { method: 'POST' }),
 
-  generateBatch: (invoice_ids: string[], purchase_ids: string[]): Promise<BatchResult> =>
+  generateBatch: (invoice_ids: string[], purchase_ids: string[], inventory_movement_ids: string[] = []): Promise<BatchResult> =>
     request('/accounting/pending/generate/batch', {
       method: 'POST',
-      body: JSON.stringify({ invoice_ids, purchase_ids }),
+      body: JSON.stringify({ invoice_ids, purchase_ids, inventory_movement_ids }),
     }),
 }
 

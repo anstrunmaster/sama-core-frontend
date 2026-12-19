@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import {
   Inbox, FileText, ShoppingCart, RefreshCw, Loader2, AlertCircle,
-  CheckCircle2, X, Zap, ArrowRight, Settings, Search, Download,
+  CheckCircle2, X, Zap, ArrowRight, Settings, Search, Download, Package,
 } from 'lucide-react'
 import { DashboardLayout } from '@/components/layout/DashboardLayout'
 import SriSyncModal from '@/components/modals/SriSyncModal'
@@ -19,12 +19,13 @@ import {
 const SRI_PAGE_SIZE = 50
 
 export default function PendientesPage() {
-  const [tab, setTab] = useState<'invoices' | 'purchases' | 'sri'>('invoices')
+  const [tab, setTab] = useState<'invoices' | 'purchases' | 'inventory' | 'sri'>('invoices')
   const [sriDocs, setSriDocs] = useState<SriDocument[]>([])
   const [sriPage, setSriPage] = useState(0)
   const [summary, setSummary] = useState<PendingSummary | null>(null)
   const [invoices, setInvoices] = useState<PendingDocument[]>([])
   const [purchases, setPurchases] = useState<PendingDocument[]>([])
+  const [movements, setMovements] = useState<PendingDocument[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -39,15 +40,17 @@ export default function PendientesPage() {
     setLoading(true)
     setError('')
     try {
-      const [sum, inv, pur, sri] = await Promise.all([
+      const [sum, inv, pur, mov, sri] = await Promise.all([
         pendingApi.summary(),
         pendingApi.invoices(200),
         pendingApi.purchases(200),
+        pendingApi.inventoryMovements(200),
         sriApi.pendingDocuments(),
       ])
       setSummary(sum)
       setInvoices(inv)
       setPurchases(pur)
+      setMovements(mov)
       setSriDocs(sri)
     } catch (e: any) {
       setError(e.message || 'Error al cargar')
@@ -61,6 +64,7 @@ export default function PendientesPage() {
   const list = useMemo(() => {
     const docs = tab === 'invoices' ? invoices
                : tab === 'purchases' ? purchases
+               : tab === 'inventory' ? movements
                : sriDocs
     if (!search.trim()) return docs
     const q = search.toLowerCase().trim()
@@ -69,7 +73,7 @@ export default function PendientesPage() {
       (d.customer ?? '').toLowerCase().includes(q) ||
       (d.status ?? '').toLowerCase().includes(q)
     )
-  }, [tab, invoices, purchases, sriDocs, search])
+  }, [tab, invoices, purchases, movements, sriDocs, search])
 
   function toggleSelect(id: string) {
     setSelected((prev) => {
@@ -95,6 +99,8 @@ export default function PendientesPage() {
     try {
       if (doc.type === 'INVOICE') {
         await pendingApi.generateInvoice(doc.id)
+      } else if (doc.type === 'INVENTORY_MOVEMENT') {
+        await pendingApi.generateInventoryMovement(doc.id)
       } else {
         await pendingApi.generatePurchase(doc.id)
       }
@@ -119,7 +125,8 @@ export default function PendientesPage() {
     try {
       const invoiceIds = invoices.filter((i) => selected.has(i.id)).map((i) => i.id)
       const purchaseIds = purchases.filter((p) => selected.has(p.id)).map((p) => p.id)
-      const result = await pendingApi.generateBatch(invoiceIds, purchaseIds)
+      const movementIds = movements.filter((m) => selected.has(m.id)).map((m) => m.id)
+      const result = await pendingApi.generateBatch(invoiceIds, purchaseIds, movementIds)
       setBatchResult(result)
       setSelected(new Set())
       await load()
@@ -138,6 +145,9 @@ export default function PendientesPage() {
       const result = await pendingApi.generateBatch(
         invoices.map((i) => i.id),
         purchases.map((p) => p.id),
+        // Los movimientos cuya categoría no tiene cuentas no se pueden contabilizar todavía: se omiten aquí
+        // y quedan listados con su motivo en la pestaña "Inventario".
+        movements.filter((m) => m.can_generate).map((m) => m.id),
       )
       setBatchResult(result)
       setSelected(new Set())
@@ -165,7 +175,7 @@ export default function PendientesPage() {
 
   
 
-  const totalPending = (summary?.invoices.count ?? 0) + (summary?.purchases.count ?? 0)
+  const totalPending = (summary?.invoices.count ?? 0) + (summary?.purchases.count ?? 0) + (summary?.inventory_movements?.count ?? 0)
   const selectedSum = useMemo(
     () => list.filter((d) => selected.has(d.id)).reduce((s, d) => s + d.total, 0),
     [list, selected],
@@ -185,7 +195,7 @@ export default function PendientesPage() {
               <h1 className="text-lg font-bold text-ink-primary">Pendientes de contabilizar</h1>
             </div>
             <p className="text-sm text-ink-tertiary mt-0.5">
-              Facturas y compras que aún no tienen asiento contable
+              Facturas, compras e ingresos de inventario que aún no tienen asiento contable
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -220,7 +230,7 @@ export default function PendientesPage() {
 
         {/* Resumen */}
         {summary && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div className="card p-4">
               <div className="flex items-center gap-1.5 mb-2">
                 <FileText className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
@@ -250,6 +260,22 @@ export default function PendientesPage() {
                 </span>
                 <span className="text-xs text-ink-tertiary tabular-nums">
                   {fmtMoney(summary.purchases.total)}
+                </span>
+              </div>
+            </div>
+            <div className="card p-4">
+              <div className="flex items-center gap-1.5 mb-2">
+                <Package className="w-3.5 h-3.5 text-green-600 dark:text-green-400" />
+                <span className="text-[10px] uppercase tracking-widest text-ink-tertiary font-semibold">
+                  Inventario pendiente
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between">
+                <span className="text-xl font-bold text-ink-primary tabular-nums">
+                  {summary.inventory_movements?.count ?? 0}
+                </span>
+                <span className="text-xs text-ink-tertiary tabular-nums">
+                  {fmtMoney(summary.inventory_movements?.total ?? 0)}
                 </span>
               </div>
             </div>
@@ -318,6 +344,7 @@ export default function PendientesPage() {
         <div className="flex items-center gap-1 border-b border-edge-subtle">
           <TabButton active={tab === 'invoices'} onClick={() => { setTab('invoices'); setSelected(new Set()) }} count={invoices.length} icon={FileText}>Facturas</TabButton>
           <TabButton active={tab === 'purchases'} onClick={() => { setTab('purchases'); setSelected(new Set()) }} count={purchases.length} icon={ShoppingCart}>Compras</TabButton>
+          <TabButton active={tab === 'inventory'} onClick={() => { setTab('inventory'); setSelected(new Set()) }} count={movements.length} icon={Package}>Inventario</TabButton>
           <TabButton active={tab === 'sri'} onClick={() => { setTab('sri'); setSelected(new Set()); setSriPage(0) }} count={sriDocs.length} icon={Download}>Importados SRI</TabButton>
         </div>
 
@@ -325,12 +352,21 @@ export default function PendientesPage() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-tertiary" />
           <input
             type="text"
-            placeholder={`Buscar ${tab === 'sri' ? 'comprobante' : tab === 'invoices' ? 'factura' : 'compra'}...`}
+            placeholder={`Buscar ${tab === 'sri' ? 'comprobante' : tab === 'invoices' ? 'factura' : tab === 'inventory' ? 'producto' : 'compra'}...`}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full rounded-lg border border-edge bg-surface pl-10 pr-3 py-2 text-sm text-ink-primary placeholder:text-ink-tertiary focus:outline-none focus:ring-2 focus:ring-blue-500/30"
           />
         </div>
+
+        {tab === 'inventory' && movements.length > 0 && (
+          <div className="px-4 py-3 rounded-lg bg-blue-500/10 border border-blue-500/20 text-xs text-ink-secondary leading-relaxed">
+            <strong className="text-ink-primary">¿Qué es esto?</strong> Ingresos o ajustes manuales de inventario que cambiaron el stock pero no
+            generaron asiento (se hicieron antes de asignar a la categoría las cuentas de <strong>Inventario</strong> y <strong>Ajuste de inventario</strong>,
+            o el asiento falló). Al contabilizar: <em>ingreso</em> → Débito Inventario / Crédito Ajuste; <em>salida</em> → al revés.
+            Los que no se pueden contabilizar muestran qué falta configurar.
+          </div>
+        )}
 
         {/* Barra de selección — solo facturas y compras */}
         {selected.size > 0 && tab !== 'sri' && (
@@ -437,7 +473,7 @@ export default function PendientesPage() {
             <div className="card py-16 text-center">
               <CheckCircle2 className="w-12 h-12 text-green-600 dark:text-green-400 mx-auto mb-3" />
               <h3 className="text-base font-semibold text-ink-primary mb-1">¡Todo contabilizado!</h3>
-              <p className="text-sm text-ink-tertiary mb-4">No hay {tab === 'invoices' ? 'facturas' : 'compras'} pendientes</p>
+              <p className="text-sm text-ink-tertiary mb-4">No hay {tab === 'invoices' ? 'facturas' : tab === 'inventory' ? 'movimientos de inventario' : 'compras'} pendientes</p>
               <Link href="/contabilidad/diario" className="text-xs text-blue-600 dark:text-blue-400 hover:underline">Ver Libro Diario →</Link>
             </div>
           ) : (
@@ -449,7 +485,7 @@ export default function PendientesPage() {
                       <th className="w-12 px-4 py-3">
                         <input type="checkbox" checked={selected.size === list.length && list.length > 0} onChange={toggleSelectAll} className="w-3.5 h-3.5" />
                       </th>
-                      {['Número', 'Cliente', 'Fecha', 'Estado', 'Total', ''].map((h) => (
+                      {[tab === 'inventory' ? 'Producto' : 'Número', tab === 'inventory' ? 'Movimiento' : 'Cliente', 'Fecha', 'Estado', 'Total', ''].map((h) => (
                         <th key={h} className={`px-4 py-3 text-[10px] font-semibold uppercase tracking-widest text-ink-tertiary ${h === 'Total' ? 'text-right' : 'text-left'}`}>{h}</th>
                       ))}
                     </tr>
@@ -461,13 +497,26 @@ export default function PendientesPage() {
                       return (
                         <tr key={doc.id} className={`border-b border-edge-subtle last:border-0 transition-colors ${isSelected ? 'bg-blue-500/5' : 'hover:bg-edge-subtle'}`}>
                           <td className="px-4 py-3.5">
-                            <input type="checkbox" checked={isSelected} onChange={() => toggleSelect(doc.id)} className="w-3.5 h-3.5" disabled={!!isProcessing} />
+                            <input type="checkbox" checked={isSelected} onChange={() => toggleSelect(doc.id)} className="w-3.5 h-3.5" disabled={!!isProcessing || doc.can_generate === false} />
                           </td>
                           <td className="px-4 py-3.5">
                             <div className="font-mono text-sm font-semibold text-ink-primary">{doc.number}</div>
+                            {doc.type === 'INVENTORY_MOVEMENT' && doc.can_generate === false && (
+                              <div className="mt-1 flex items-start gap-1 text-[11px] text-amber-600 dark:text-amber-400 max-w-[360px] leading-snug">
+                                <AlertCircle className="w-3 h-3 shrink-0 mt-0.5" />
+                                <span>{doc.blocked_reason}</span>
+                              </div>
+                            )}
                           </td>
                           <td className="px-4 py-3.5">
-                            <div className="text-sm text-ink-secondary max-w-[220px] truncate">{doc.customer ?? '-'}</div>
+                            {doc.type === 'INVENTORY_MOVEMENT' ? (
+                              <div className="text-sm text-ink-secondary max-w-[260px]">
+                                {doc.direction === 'OUT' ? 'Salida' : 'Ingreso'} de {doc.quantity} · {doc.warehouse ?? '—'}
+                                {doc.notes && <div className="text-[11px] text-ink-tertiary truncate">{doc.notes}</div>}
+                              </div>
+                            ) : (
+                              <div className="text-sm text-ink-secondary max-w-[220px] truncate">{doc.customer ?? '-'}</div>
+                            )}
                           </td>
                           <td className="px-4 py-3.5">
                             <div className="text-sm text-ink-secondary tabular-nums">{fmtDateShort(doc.issue_date)}</div>
@@ -479,7 +528,7 @@ export default function PendientesPage() {
                             <div className="text-sm font-bold text-ink-primary tabular-nums">{fmtMoney(doc.total)}</div>
                           </td>
                           <td className="px-4 py-3.5 text-right">
-                            <button onClick={() => contabilizarIndividual(doc)} disabled={!!processing} className="inline-flex items-center gap-1.5 text-xs text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-50 disabled:cursor-not-allowed transition-all">
+                            <button onClick={() => contabilizarIndividual(doc)} disabled={!!processing || doc.can_generate === false} title={doc.can_generate === false ? (doc.blocked_reason ?? '') : undefined} className="inline-flex items-center gap-1.5 text-xs text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-50 disabled:cursor-not-allowed transition-all">
                               {isProcessing
                                 ? <Loader2 className="w-3 h-3 animate-spin" />
                                 : <><span>Contabilizar</span><ArrowRight className="w-3 h-3" /></>
