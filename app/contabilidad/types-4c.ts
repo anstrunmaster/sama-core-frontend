@@ -210,7 +210,7 @@ export interface BatchResult {
   success: number
   failed: number
   generated: Array<{ source: string; source_id: string; entry_number: string }>
-  errors: Array<{ source: string; source_id: string; error: string }>
+  errors: Array<{ source: string; source_id: string; number?: string | null; error: string }>
 }
 
 export interface LedgerMovement {

@@ -302,7 +302,7 @@ export default function PendientesPage() {
                 <div className="mt-2 space-y-1 border-t border-green-500/20 pt-2">
                   {batchResult.errors.map((err, idx) => (
                     <div key={idx} className="text-[11px] text-red-600 dark:text-red-400 leading-relaxed">
-                      <span className="font-mono">{err.source_id.slice(0, 8)}:</span> {err.error}
+                      <span className="font-mono">{err.number ?? err.source_id.slice(0, 8)}:</span> {err.error}
                     </div>
                   ))}
                 </div>
