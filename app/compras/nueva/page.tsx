@@ -527,6 +527,10 @@ export default function NuevaCompraPage() {
               retRentaOptions={retRentaOptions} retIvaOptions={retIvaOptions}
               onChange={(idx, field, value) => setLines(lines.map((l, i) => i === idx ? { ...l, [field]: value } : l))}
               onRemove={(idx) => { if (lines.length === 1) return; setLines(lines.filter((_, i) => i !== idx).map((l, i) => ({ ...l, line_number: i + 1 }))) }}
+              onSelectProduct={(idx, p) => setLines(lines.map((l, i) => i !== idx ? l : p
+                ? { ...l, product_id: p.id, direct_account_id: undefined, category_id: undefined,
+                    description: l.description.trim() ? l.description : p.name, code: l.code.trim() ? l.code : p.code }
+                : { ...l, product_id: undefined }))}
             />
           </Section>
 

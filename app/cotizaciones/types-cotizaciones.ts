@@ -35,7 +35,10 @@ export interface QuotationItem {
   descuento:          number
   impuestos:          QuotationItemTax[]
   productId?: string   
-  stock?: number   
+  stock?: number
+  /** Costo promedio (o de referencia) del producto: solo para avisar si se vende por debajo. No se envía al backend. */
+  cost?: number | null
+
 }
 
 // ─── Payment term ─────────────────────────────────────────────────────────────

@@ -84,6 +84,9 @@ export default function CotizacionDetailPage() {
         `Factura emitida · Clave: ${result.access_key}` +
         (applied > 0
           ? ` · Se aplicaron ${fmtMoney(applied)} de anticipos: el saldo por cobrar de la factura se redujo en ese valor.`
+          : '') +
+        (Array.isArray(result.invoice_data?.inventoryWarnings) && result.invoice_data.inventoryWarnings.length
+          ? ` · ATENCIÓN con el inventario: ${result.invoice_data.inventoryWarnings.join(' ')}`
           : ''),
       )
     } catch (e: any) {

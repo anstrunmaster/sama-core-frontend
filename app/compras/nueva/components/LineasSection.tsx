@@ -2,6 +2,7 @@ import { Trash2, CheckCircle2 } from 'lucide-react'
 import { IVA_RATE_LABELS } from '../../types'
 import { type LineForm } from '../../types'
 import { type TaxCatalogItem } from '../../hooks/useTaxCatalog'
+import { LineProductPicker, type PickedProduct } from '../../components/LineProductPicker'
 
 interface LineasProps {
   lines: LineForm[]
@@ -10,6 +11,7 @@ interface LineasProps {
   retIvaOptions: TaxCatalogItem[]
   onChange: (idx: number, field: keyof LineForm, value: string) => void
   onRemove: (idx: number) => void
+  onSelectProduct?: (idx: number, product: PickedProduct | null) => void
 }
 
 export function LineasSection({
@@ -19,6 +21,7 @@ export function LineasSection({
   retIvaOptions,
   onChange,
   onRemove,
+  onSelectProduct,
 }: LineasProps) {
   return (
         <div className="space-y-2">
@@ -65,6 +68,12 @@ export function LineasSection({
                   </span>
                 )}
               </div>
+              {onSelectProduct && (
+                <LineProductPicker
+                  productId={line.product_id}
+                  onSelect={(p) => onSelectProduct(idx, p)}
+                />
+              )}
             </div>
             <div className="col-span-4 md:col-span-2">
               <input type="number" step="0.0001" min="0" placeholder="Cant." value={line.quantity} onChange={(e) => onChange(idx, 'quantity', e.target.value)} className="field text-right" />

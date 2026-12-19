@@ -1,6 +1,7 @@
 'use client'
 import { DashboardLayout } from '@/components/layout/DashboardLayout'
 import { useState, useEffect } from 'react'
+import { LineProductPicker } from '@/app/compras/components/LineProductPicker'
 import { useRouter } from 'next/navigation'
 import {
   ChevronLeft, Search, Plus, Trash2, Send, CheckCircle2, AlertCircle, RefreshCw
@@ -39,6 +40,8 @@ interface Item {
   precioUnitario: number
   descuento: number
   taxRate: number
+  productId?: string
+  productLabel?: string
 }
 
 function getUser(): any {
@@ -64,6 +67,7 @@ export default function NuevoNotaCreditoPage() {
   // Formulario
   const [motivo, setMotivo] = useState('')
   const [nota, setNota]     = useState('')
+  const [returnToInventory, setReturnToInventory] = useState(false)
   const [items, setItems]   = useState<Item[]>([{
     key: crypto.randomUUID(), descripcion: '', cantidad: 1,
     precioUnitario: 0, descuento: 0, taxRate: 15,
@@ -147,7 +151,9 @@ export default function NuevoNotaCreditoPage() {
             precioUnitario: i.precioUnitario,
             descuento:      i.descuento,
             taxRate:        i.taxRate,
+            ...(returnToInventory && i.productId ? { productId: i.productId } : {}),
           })),
+          returnToInventory: returnToInventory && items.some(i => i.productId) ? true : undefined,
           nota: nota.trim() || undefined,
         }),
       })
@@ -161,8 +167,15 @@ export default function NuevoNotaCreditoPage() {
           msg: payload.warning || 'El SRI procesó la nota pero no pudo guardarse en el sistema. NO la emitas de nuevo.',
         })
       } else if (payload.success) {
-        setResult({ ok: true, msg: '¡Nota de crédito autorizada por el SRI!', seq: payload.sequential })
-        setTimeout(() => router.push('/notas-credito'), 2000)
+        const invWarnings: string[] = payload.inventory?.warnings ?? []
+        setResult({
+          ok: true,
+          msg: '¡Nota de crédito autorizada por el SRI!' +
+            (payload.inventory?.returned ? ` Se devolvieron ${payload.inventory.returned} producto(s) al inventario al costo original de la venta.` : '') +
+            (invWarnings.length ? ` Revisa: ${invWarnings.join(' ')}` : ''),
+          seq: payload.sequential,
+        })
+        setTimeout(() => router.push('/notas-credito'), invWarnings.length ? 8000 : 2000)
       } else {
         setResult({ ok: false, msg: (payload.error || payload.message || 'Error al emitir') + sriMessages(payload.messages) })
       }
@@ -290,7 +303,8 @@ export default function NuevoNotaCreditoPage() {
                 {items.map(item => {
                   const lineTotal = Math.max(0, item.cantidad * item.precioUnitario - item.descuento)
                   return (
-                    <div key={item.key} className="grid grid-cols-12 gap-2 items-center">
+                    <div key={item.key} className="space-y-1">
+                    <div className="grid grid-cols-12 gap-2 items-center">
                       <input value={item.descripcion} onChange={e => updateItem(item.key, 'descripcion', e.target.value)}
                         placeholder="Descripción" className={`${inputClass} col-span-4`} />
                       <input type="number" min="1" value={item.cantidad} onChange={e => updateItem(item.key, 'cantidad', Number(e.target.value))}
@@ -314,9 +328,35 @@ export default function NuevoNotaCreditoPage() {
                         )}
                       </div>
                     </div>
+                    {returnToInventory && (
+                      <LineProductPicker
+                        productId={item.productId}
+                        label={item.productLabel}
+                        placeholder="Producto que regresa a bodega (opcional)"
+                        hint="Sin producto, esta línea solo reduce la venta: el stock NO regresa al inventario."
+                        onSelect={(p) => setItems(prev => prev.map(i => i.key === item.key
+                          ? { ...i, productId: p?.id, productLabel: p ? `${p.code} — ${p.name}` : undefined }
+                          : i))}
+                      />
+                    )}
+                    </div>
                   )
                 })}
               </div>
+            </div>
+
+            {/* Devolución de mercadería */}
+            <div className="card p-5">
+              <label className="flex items-start gap-2 text-sm text-ink-primary cursor-pointer">
+                <input type="checkbox" checked={returnToInventory} onChange={e => setReturnToInventory(e.target.checked)} className="mt-1" />
+                <span>
+                  <span className="font-medium">El cliente devuelve mercadería a mi inventario</span>
+                  <span className="block text-xs text-ink-tertiary mt-0.5">
+                    Vincula cada línea a su producto: el stock regresa a la misma bodega y al costo con el que se vendió, y el asiento revierte el costo de ventas.
+                    Si es solo un descuento o ajuste de precio, déjalo sin marcar.
+                  </span>
+                </span>
+              </label>
             </div>
 
             {/* Nota */}

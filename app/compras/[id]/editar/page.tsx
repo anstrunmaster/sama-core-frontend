@@ -8,6 +8,7 @@ import {
   CheckCircle2, Save, X, Loader2,
 } from 'lucide-react'
 import { purchasesApi, suppliersApi, fmtMoney } from '../../api'
+import { LineProductPicker } from '../../components/LineProductPicker'
 import { mappingsApi } from '../../../contabilidad/api-4c'
 import {
   type Supplier,
@@ -547,6 +548,13 @@ export default function EditarBorradorPage() {
                           </span>
                         )}
                       </div>
+                      <LineProductPicker
+                        productId={line.product_id}
+                        onSelect={(p) => setLines(lines.map((l, i) => i !== idx ? l : p
+                          ? { ...l, product_id: p.id, direct_account_id: undefined, category_id: undefined,
+                              description: l.description.trim() ? l.description : p.name, code: l.code.trim() ? l.code : p.code }
+                          : { ...l, product_id: undefined }))}
+                      />
                     </div>
                     <div className="col-span-4 md:col-span-2">
                       <input type="number" step="0.0001" min="0" placeholder="Cant." value={line.quantity} onChange={(e) => handleLineChange(idx, 'quantity', e.target.value)} className="field text-right" />

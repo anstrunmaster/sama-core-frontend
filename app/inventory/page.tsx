@@ -24,6 +24,7 @@ interface Warehouse { id: string; name: string; code: string }
 interface Product   { id: string; code: string; name: string; unit: string | null; type: string }
 
 interface IngresoLine {
+  unit_cost:  string
   product_id: string
   quantity:   string
   notes:      string
@@ -35,7 +36,7 @@ function stockBadge(qty: number) {
   return 'bg-green-500/10 text-green-600 dark:text-green-400 border-green-500/20'
 }
 
-const emptyLine = (): IngresoLine => ({ product_id: '', quantity: '', notes: '' })
+const emptyLine = (): IngresoLine => ({ product_id: '', quantity: '', unit_cost: '', notes: '' })
 
 export default function InventoryPage() {
   const router = useRouter()
@@ -45,6 +46,7 @@ export default function InventoryPage() {
   const [loading, setLoading]       = useState(true)
   const [error, setError]           = useState('')
   const [successMsg, setSuccessMsg] = useState('')
+  const [warningMsgs, setWarningMsgs] = useState<string[]>([])
   const [search, setSearch]         = useState('')
   const [warehouseFilter, setWarehouseFilter] = useState('')
 
@@ -117,6 +119,7 @@ export default function InventoryPage() {
     if (validLines.find(l => Number(l.quantity) <= 0)) { setModalError('La cantidad debe ser mayor a 0'); return }
 
     setSaving(true)
+    const warnings: string[] = []
     try {
       for (const line of validLines) {
         const res = await fetch(`${API_URL}/inventory-movements`, {
@@ -128,10 +131,16 @@ export default function InventoryPage() {
             warehouse_id: modalWarehouse,
             type:         'PURCHASE',
             quantity:     Number(line.quantity),
+            ...(line.unit_cost !== '' && { unit_cost: Number(line.unit_cost) }),
             ...(line.notes && { notes: line.notes }),
           }),
         })
         const data = await res.json()
+        const w = (data?.data ?? data)?.accounting?.warning
+        if (res.ok && w) {
+          const p = products.find(pp => pp.id === line.product_id)
+          warnings.push(`${p ? `[${p.code}] ${p.name}: ` : ''}${w}`)
+        }
         if (!res.ok) {
           const msg = Array.isArray(data.message) ? data.message[0] : data.message
           setModalError(msg || 'Error al registrar ingreso')
@@ -139,6 +148,7 @@ export default function InventoryPage() {
           return
         }
       }
+      setWarningMsgs(warnings)
       setShowModal(false)
       showSuccess(`Ingreso registrado — ${validLines.length} producto${validLines.length !== 1 ? 's' : ''}`)
       fetchInventory()
@@ -187,6 +197,13 @@ export default function InventoryPage() {
         {successMsg && (
           <div className="flex items-center gap-3 px-4 py-3 rounded-lg bg-green-500/10 border border-green-500/20 text-sm text-green-600 dark:text-green-400">
             <CheckCircle2 className="w-4 h-4 shrink-0" />{successMsg}
+          </div>
+        )}
+        {warningMsgs.length > 0 && (
+          <div className="px-4 py-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-sm text-amber-700 dark:text-amber-400 space-y-1">
+            <div className="flex items-center gap-2 font-semibold"><AlertTriangle className="w-4 h-4 shrink-0" />El stock se registró, pero revisa lo siguiente en contabilidad:</div>
+            <ul className="list-disc pl-6">{warningMsgs.map((m, k) => <li key={k}>{m}</li>)}</ul>
+            <button onClick={() => setWarningMsgs([])} className="text-xs underline">Entendido</button>
           </div>
         )}
         {error && <div className="px-4 py-3 rounded-lg bg-red-500/10 border border-red-500/20 text-sm text-red-600 dark:text-red-400">{error}</div>}
@@ -322,6 +339,13 @@ export default function InventoryPage() {
                 </select>
               </div>
 
+              <div className="mb-4 px-3 py-2.5 rounded-lg bg-blue-500/10 border border-blue-500/20 text-xs text-ink-secondary">
+                <strong>Esto no es una compra.</strong> Usa este ingreso para saldo inicial o mercadería sin factura. Para compras a proveedores usa
+                {' '}<strong>Compras → Recibir mercadería</strong>, que registra el costo y el asiento automáticamente.
+                Si indicas el <strong>costo unitario</strong> se actualiza el costo promedio del producto; si no, se valora al costo vigente.
+                El asiento contable solo se genera si la categoría del producto tiene cuenta de <strong>Inventario</strong> y de <strong>Ajuste de inventario</strong>.
+              </div>
+
               {/* Líneas */}
               <div className="mb-4">
                 <div className="flex items-center justify-between mb-2">
@@ -341,7 +365,7 @@ export default function InventoryPage() {
                           </button>
                         )}
                       </div>
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className="grid grid-cols-3 gap-3">
                         <div>
                           <label className="block text-[11px] text-ink-tertiary mb-1">Producto</label>
                           <select value={line.product_id} onChange={e => setLine(i, 'product_id', e.target.value)}
@@ -355,6 +379,14 @@ export default function InventoryPage() {
                           <input type="number" min="1" step="1" value={line.quantity}
                             onChange={e => setLine(i, 'quantity', e.target.value)}
                             placeholder="0"
+                            className="w-full bg-surface border border-edge rounded-lg px-3 py-2 text-sm text-ink-primary placeholder-ink-ghost outline-none focus:border-blue/60 transition-all"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] text-ink-tertiary mb-1">Costo unitario (sin IVA)</label>
+                          <input type="number" min="0" step="0.0001" value={line.unit_cost}
+                            onChange={e => setLine(i, 'unit_cost', e.target.value)}
+                            placeholder="Opcional"
                             className="w-full bg-surface border border-edge rounded-lg px-3 py-2 text-sm text-ink-primary placeholder-ink-ghost outline-none focus:border-blue/60 transition-all"
                           />
                         </div>

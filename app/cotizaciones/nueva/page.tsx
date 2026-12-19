@@ -36,6 +36,7 @@ interface InventoryProduct {
   name: string
   price: number
   stock: number
+  cost?: number | null
 }
 
 const LBL = 'text-[10px] uppercase tracking-widest text-ink-tertiary font-semibold mb-1.5 block'
@@ -393,7 +394,7 @@ export default function NuevaCotizacionPage() {
         const stock = inventoryCache
           .filter((i: any) => i.product_id === p.id)
           .reduce((s: number, i: any) => s + Number(i.stock_quantity || 0), 0)
-        return { id: p.id, code: p.code, name: p.name, price: Number(p.price), stock }
+        return { id: p.id, code: p.code, name: p.name, price: Number(p.price), stock, cost: p.avg_cost != null ? Number(p.avg_cost) : (p.cost_price != null ? Number(p.cost_price) : null) }
       })
       setProductSuggestions(s => ({ ...s, [dropdownKey]: prods }))
       setShowProductDropdown(d => ({ ...d, [dropdownKey]: prods.length > 0 }))
@@ -408,6 +409,7 @@ export default function NuevaCotizacionPage() {
     updateItem(itemId, 'descripcion', value)
     updateItem(itemId, 'productId', undefined)
     updateItem(itemId, 'stock', undefined)
+    updateItem(itemId, 'cost', undefined)
     const key = `desc_${itemId}`
     clearTimeout(productSearchTimers.current[key])
     productSearchTimers.current[key] = setTimeout(() => searchProducts(key, value), 300)
@@ -431,6 +433,7 @@ export default function NuevaCotizacionPage() {
         precioUnitario:  product.price,
         productId:       product.id,
         stock:           product.stock,
+        cost:            product.cost ?? null,
         impuestos:       buildItemTaxes(Math.max(0, base), item.iva_code),
       }
     }))
@@ -503,7 +506,7 @@ export default function NuevaCotizacionPage() {
 
     const finalItems = items.map(item => {
       const base = round4(item.cantidad * item.precioUnitario - item.descuento)
-      const { _id, iva_code, stock, ...rest } = item
+      const { _id, iva_code, stock, cost: _cost, ...rest } = item
       return { ...rest, impuestos: buildItemTaxes(Math.max(0, base), iva_code) }
     })
 
@@ -868,6 +871,10 @@ export default function NuevaCotizacionPage() {
                   const subtotal    = round4(Math.max(0, base) + ivaVal)
                   const stockDisp   = stockOf(item)
                   const hasLowStock = stockDisp !== undefined && item.cantidad > stockDisp
+                  // Aviso: precio neto por unidad (con descuento) por debajo del costo del producto
+                  const netUnit     = item.cantidad > 0 ? (item.cantidad * item.precioUnitario - item.descuento) / item.cantidad : item.precioUnitario
+                  const belowCost   = item.productId && item.cost != null && item.cost > 0 && netUnit < item.cost
+                  const lossTotal   = belowCost ? round4((item.cost! - netUnit) * item.cantidad) : 0
                   const descKey     = `desc_${item._id}`
                   const codeKey     = `code_${item._id}`
                   // refs para posicionar el portal
@@ -972,6 +979,20 @@ export default function NuevaCotizacionPage() {
                           </button>
                         </td>
                       </tr>
+
+                      {/* Alerta: venta por debajo del costo */}
+                      {belowCost && (
+                        <tr>
+                          <td colSpan={9} className="px-3 pb-2">
+                            <div className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-red-500/10 border border-red-500/20">
+                              <AlertCircle className="w-3 h-3 text-red-500 shrink-0" />
+                              <span className="text-[10px] text-red-600 dark:text-red-400">
+                                Vendes por debajo de tu costo (${Number(item.cost).toFixed(2)} por unidad): perderías ${lossTotal.toFixed(2)} en esta línea. Revisa el precio o el descuento; si es intencional, puedes continuar.
+                              </span>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
 
                       {/* FIX #6: Alerta stock insuficiente como fila separada */}
                       {hasLowStock && (
