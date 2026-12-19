@@ -98,6 +98,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: '/contabilidad/cuentas',    label: 'Plan de Cuentas',   icon: BookOpen,   module: 'contabilidad.cuentas' },
       { href: '/contabilidad/balance',    label: 'Balance General',   icon: Scale,      module: 'contabilidad.balance' },
       { href: '/contabilidad/resultados', label: 'Est. Resultados',   icon: LineChart,  module: 'contabilidad.resultados' },
+      { href: '/contabilidad/flujo',    label: 'Flujo de Efectivo', icon: DollarSign, module: 'contabilidad.flujo' },
       { href: '/contabilidad/balanza',    label: 'Balanza',           icon: ListChecks, module: 'contabilidad.balanza' },
     ],
   },

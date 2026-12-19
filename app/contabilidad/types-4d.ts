@@ -182,3 +182,36 @@ export function fmtDate(iso: string | null | undefined): string {
   if (isNaN(d.getTime())) return '—'
   return d.toLocaleDateString('es-EC', { day: '2-digit', month: 'short', year: 'numeric', ...dateTz(iso) })
 }
+
+// ─── Estado de Flujo de Efectivo (método directo) ───────────────
+export interface CashFlowAccountLine {
+  code: string
+  name: string
+  amount: number
+}
+export interface CashFlowConcept {
+  key: string
+  label: string
+  help: string
+  amount: number
+  entries: number
+  accounts: CashFlowAccountLine[]
+}
+export interface CashFlowActivity {
+  key: 'OPERATING' | 'INVESTING' | 'FINANCING'
+  label: string
+  total: number
+  concepts: CashFlowConcept[]
+}
+export interface CashFlowStatement {
+  method: 'DIRECT'
+  period: { from: string; to: string }
+  opening_cash: number
+  net_change: number
+  closing_cash: number
+  reconciliation: { difference: number; ok: boolean }
+  activities: CashFlowActivity[]
+  cash_accounts: { id: string; code: string; name: string; opening: number; closing: number }[]
+  entries_counted: number
+  warnings: { code: string; message: string }[]
+}

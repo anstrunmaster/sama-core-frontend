@@ -3,6 +3,7 @@ import type {
   ClosingExecuteResult,
   ClosingPreview,
   ClosingStatus,
+  CashFlowStatement,
   IncomeStatement,
   TrialBalance,
 } from './types-4d'
@@ -53,6 +54,13 @@ export const reportsApi = {
     if (to) qs.set('to', to)
     const q = qs.toString()
     return request(`/accounting/reports/income-statement${q ? `?${q}` : ''}`)
+  },
+  cashFlow: (from?: string, to?: string): Promise<CashFlowStatement> => {
+    const qs = new URLSearchParams()
+    if (from) qs.set('from', from)
+    if (to) qs.set('to', to)
+    const q = qs.toString()
+    return request(`/accounting/reports/cash-flow${q ? `?${q}` : ''}`)
   },
   trialBalance: (asOf?: string): Promise<TrialBalance> => {
     const q = asOf ? `?as_of=${asOf}` : ''
