@@ -11,7 +11,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { quotationsApi } from '../api-cotizaciones'
 import {
   type QuotationFormItem, type QuotationPaymentTerm, type QuotationAdditionalInfo,
-  EMPTY_ITEM, PAYMENT_METHODS, ID_TYPES, TIME_UNITS,
+  EMPTY_ITEM, uid, PAYMENT_METHODS, ID_TYPES, TIME_UNITS,
   buildItemTaxes, calcTotals, fmtMoney, round4,
   IVA_OPTIONS, ivaRate, ivaName, taxBreakdown,
 } from '../types-cotizaciones'
@@ -101,13 +101,88 @@ export default function NuevaCotizacionPage() {
   // Vendedor: por defecto el usuario que inició sesión (editable: nombre, ID o cédula)
   const { user } = useAuth()
   useEffect(() => {
-    if (user && !seller) setSeller(user.name || user.email || '')
+    if (user && !seller && !new URLSearchParams(window.location.search).get('edit')) setSeller(user.name || user.email || '')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user])
+
+  // ── Modo edición (/cotizaciones/nueva?edit=<id>) ──────────────────────────
+  const [editId,      setEditId]      = useState<string | null>(null)
+  const [editNumber,  setEditNumber]  = useState('')
+  const [editStatus,  setEditStatus]  = useState('')
+  const [loadingEdit, setLoadingEdit] = useState(false)
+  const isEdit = !!editId
 
   // ── UI ────────────────────────────────────────────────────────────────────
   const [saving, setSaving] = useState(false)
   const [error,  setError]  = useState('')
+
+  // Carga la cotización a editar (solo BORRADOR o ENVIADA; el backend lo vuelve a validar)
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('edit')
+    if (!id) return
+    setEditId(id)
+    setLoadingEdit(true)
+    quotationsApi.get(id)
+      .then(q => {
+        if (!['DRAFT', 'SENT'].includes(q.status)) {
+          setError(`No se puede editar una cotización en estado "${q.status}". Solo se editan las que están en borrador o enviadas.`)
+          setTimeout(() => router.replace(`/cotizaciones/${id}`), 2500)
+          return
+        }
+        setEditNumber(q.number)
+        setEditStatus(q.status)
+        setCustomerId(q.customer_id ?? '')
+        setCustomerSearch(q.buyer_name ?? '')
+        setBuyerIdType(q.buyer_id_type ?? '04')
+        setBuyerId(q.buyer_id ?? '')
+        setBuyerName(q.buyer_name ?? '')
+        setBuyerEmail(q.buyer_email ?? '')
+        setBuyerPhone(q.buyer_phone ?? '')
+        setBuyerAddress(q.buyer_address ?? '')
+        setBuyerCity(q.buyer_city ?? '')
+        setSelectedBranchAddress(q.buyer_address_branch ?? '')
+        setIssueDate(q.issue_date ? q.issue_date.slice(0, 10) : '')
+        setDueDate(q.due_date ? q.due_date.slice(0, 10) : '')
+        setCreditDays(q.credit_days != null ? String(q.credit_days) : '')
+        setValidUntil(q.valid_until ? q.valid_until.slice(0, 10) : '')
+        setSeller(q.seller ?? '')
+        const loaded = (Array.isArray(q.items) ? q.items : []).map((it: any) => ({
+          ...it,
+          _id:                 uid(),
+          codigoPrincipal:     it.codigoPrincipal ?? '',
+          detallesAdicionales: it.detallesAdicionales ?? '',
+          cantidad:            Number(it.cantidad),
+          precioUnitario:      Number(it.precioUnitario),
+          descuento:           Number(it.descuento ?? 0),
+          iva_code:            it.impuestos?.[0]?.codigoPorcentaje ?? '0',
+          impuestos:           it.impuestos ?? [],
+        }))
+        setItems(loaded.length ? loaded : [EMPTY_ITEM()])
+        const terms = Array.isArray(q.payment_terms) && q.payment_terms.length
+          ? q.payment_terms.map(t => ({ ...t, valor: Number(t.valor) }))
+          : [{ medio: q.payment_method ?? '01', valor: Number(q.total), plazo: '0', unidad_tiempo: 'dias' }]
+        setPaymentTerms(terms)
+        const info = Array.isArray(q.additional_info) ? q.additional_info : []
+        setAdditionalText(info.map(i => i.value).join(' · ').slice(0, 300))
+      })
+      .catch((e: any) => setError(e.message || 'No se pudo cargar la cotización'))
+      .finally(() => setLoadingEdit(false))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // En edición: cuando llega la lista de clientes, enlazar el cliente y la sucursal guardada
+  // (sin tocar los datos del comprador ya cargados de la cotización).
+  useEffect(() => {
+    if (!editId || !customerId || selectedCustomer) return
+    const c = customers.find(x => x.id === customerId)
+    if (!c) return
+    setSelectedCustomer(c)
+    if (selectedBranchAddress && c.addresses) {
+      const b = c.addresses.find(a => a.address === selectedBranchAddress)
+      if (b) setSelectedBranch(b.label)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [customers, customerId, editId])
 
   // ── Cargar clientes e inventario al inicio ────────────────────────────────
   useEffect(() => {
@@ -424,29 +499,38 @@ export default function NuevaCotizacionPage() {
 
     setSaving(true)
     try {
-      const q = await quotationsApi.create({
-        customer_id:          customerId || undefined,
-        buyer_id_type:        buyerIdType || undefined,
-        buyer_id:             buyerId || undefined,
-        buyer_name:           buyerName || undefined,
-        buyer_email:          buyerEmail || undefined,
-        buyer_phone:          buyerPhone || undefined,
-        buyer_address:        buyerAddress || undefined,
-        buyer_city:           buyerCity || undefined,
-        buyer_address_branch: selectedBranchAddress || undefined,
-        issue_date:           issueDate || undefined,
-        due_date:             dueDate || undefined,
-        credit_days:          creditDays ? parseInt(creditDays) : undefined,
-        seller:               seller || undefined,
+      // En edición, un dato vaciado se envía como null para que el backend lo borre
+      // (undefined = "no tocar"); al crear se omite.
+      const opt = <T,>(v: T | '' | undefined): any => (v ? v : isEdit ? null : undefined)
+      const body = {
+        customer_id:          opt(customerId),
+        buyer_id_type:        opt(buyerIdType),
+        buyer_id:             opt(buyerId),
+        buyer_name:           opt(buyerName),
+        buyer_email:          opt(buyerEmail),
+        buyer_phone:          opt(buyerPhone),
+        buyer_address:        opt(buyerAddress),
+        buyer_city:           opt(buyerCity),
+        buyer_address_branch: opt(selectedBranchAddress),
+        issue_date:           opt(issueDate),
+        due_date:             opt(dueDate),
+        credit_days:          creditDays ? parseInt(creditDays) : isEdit ? null : undefined,
+        seller:               opt(seller),
         items:                finalItems,
         ...totals,
         payment_terms:        paymentTerms,
-        payment_method:       paymentTerms[0]?.medio || undefined,
-        valid_until:          validUntil || undefined,
-        additional_info:      additionalText.trim() ? [{ label: 'Nota', value: additionalText.trim() }] : undefined,
+        payment_method:       opt(paymentTerms[0]?.medio),
+        valid_until:          opt(validUntil),
+        additional_info:      additionalText.trim() ? [{ label: 'Nota', value: additionalText.trim() }] : isEdit ? null : undefined,
         // El descuento de stock al convertir se deduce de items[].productId (backend)
-      })
-      router.push(`/cotizaciones/${q.id}`)
+      } as any
+      if (editId) {
+        await quotationsApi.update(editId, body)
+        router.push(`/cotizaciones/${editId}`)
+      } else {
+        const q = await quotationsApi.create(body)
+        router.push(`/cotizaciones/${q.id}`)
+      }
     } catch (e: any) {
       setError(e.message || 'Error al guardar')
     } finally {
@@ -514,8 +598,12 @@ export default function NuevaCotizacionPage() {
             <ChevronLeft className="w-4 h-4" />
           </button>
           <div>
-            <h1 className="text-lg font-bold text-ink-primary">Nuevo Documento</h1>
-            <p className="text-sm text-ink-tertiary mt-0.5">El número se asigna automáticamente</p>
+            <h1 className="text-lg font-bold text-ink-primary">
+              {isEdit ? <>Editar cotización {editNumber && <span className="font-mono">{editNumber}</span>}</> : 'Nuevo Documento'}
+            </h1>
+            <p className="text-sm text-ink-tertiary mt-0.5">
+              {isEdit ? 'El número no cambia al editar' : 'El número se asigna automáticamente'}
+            </p>
           </div>
         </div>
 
@@ -524,6 +612,23 @@ export default function NuevaCotizacionPage() {
           <div className="flex items-center justify-between px-4 py-3 rounded-lg bg-red-500/10 border border-red-500/20 text-sm text-red-600 dark:text-red-400">
             <div className="flex items-center gap-2"><AlertCircle className="w-4 h-4 shrink-0" /><span>{error}</span></div>
             <button onClick={() => setError('')}><X className="w-3.5 h-3.5" /></button>
+          </div>
+        )}
+
+        {loadingEdit && (
+          <div className="flex items-center gap-2 px-4 py-3 rounded-lg bg-blue-500/10 border border-blue-500/20 text-sm text-blue-600 dark:text-blue-400">
+            <Loader2 className="w-4 h-4 animate-spin shrink-0" /> Cargando la cotización…
+          </div>
+        )}
+
+        {/* Aviso: editar una cotización que ya se envió al cliente */}
+        {isEdit && editStatus === 'SENT' && (
+          <div className="flex items-start gap-2 px-4 py-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-sm text-amber-800 dark:text-amber-300">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>
+              Esta cotización <strong>ya fue enviada</strong> al cliente. Si cambias precios, ítems o condiciones,
+              el cliente seguirá teniendo la versión anterior: guarda los cambios y hazle llegar la versión actualizada.
+            </span>
           </div>
         )}
 
@@ -1025,7 +1130,7 @@ export default function NuevaCotizacionPage() {
           <button onClick={handleSave} disabled={saving}
             className="flex items-center gap-2 px-4 py-2 rounded-lg bg-blue text-sm font-semibold text-white hover:bg-blue-hover disabled:opacity-50 transition-all">
             {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-            Guardar cotización
+            {isEdit ? 'Guardar cambios' : 'Guardar cotización'}
           </button>
         </div>
 

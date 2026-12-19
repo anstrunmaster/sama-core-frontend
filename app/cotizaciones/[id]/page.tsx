@@ -4,7 +4,7 @@ import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
   ChevronLeft, AlertCircle, X, Loader2, CheckCircle2, AlertTriangle,
-  Mail, FileText, Lock, ThumbsUp, ThumbsDown, Trash2,
+  Mail, FileText, Lock, ThumbsUp, ThumbsDown, Trash2, Pencil,
 } from 'lucide-react'
 import { DashboardLayout } from '@/components/layout/DashboardLayout'
 import { quotationsApi } from '../api-cotizaciones'
@@ -162,6 +162,14 @@ export default function CotizacionDetailPage() {
                   Rechazar
                 </button>
               </>
+            )}
+            {['DRAFT', 'SENT'].includes(data.status) && (
+              <Link href={`/cotizaciones/nueva?edit=${id}`}
+                title={data.status === 'SENT' ? 'Ya fue enviada: tras editar, vuelve a enviarla al cliente' : 'Editar cotización'}
+                className="flex items-center gap-2 px-3 py-2 rounded-lg border border-edge text-sm font-medium text-ink-secondary hover:text-ink-primary hover:border-edge-strong transition-all">
+                <Pencil className="w-3.5 h-3.5" />
+                Editar
+              </Link>
             )}
             {canConvert && (
               <button onClick={() => setConfirmConvert(true)} disabled={!!actionBusy}
