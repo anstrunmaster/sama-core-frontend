@@ -124,6 +124,15 @@ export const reportsApi = {
     const qs = new URLSearchParams({ as_of: asOf, compare_as_of: cAsOf })
     return request(`/accounting/reports/comparative/balance-sheet?${qs.toString()}`)
   },
+  /** PDF del Estado de Resultados comparativo (hoja horizontal). */
+  incomeComparativePdf: (from: string, to: string, cFrom: string, cTo: string): Promise<Blob> =>
+    pdfRequest('/accounting/reports/comparative/income-statement/pdf', { from, to, compare_from: cFrom, compare_to: cTo }),
+  /** PDF del Balance General comparativo (hoja horizontal). */
+  balanceComparativePdf: (asOf: string, cAsOf: string): Promise<Blob> =>
+    pdfRequest('/accounting/reports/comparative/balance-sheet/pdf', { as_of: asOf, compare_as_of: cAsOf }),
+  /** PDF de márgenes por producto y cliente (hoja horizontal). */
+  marginsPdf: (from?: string, to?: string): Promise<Blob> =>
+    pdfRequest('/accounting/reports/margins/pdf', { from, to }),
   margins: (from?: string, to?: string): Promise<MarginsReport> => {
     const qs = new URLSearchParams()
     if (from) qs.set('from', from)

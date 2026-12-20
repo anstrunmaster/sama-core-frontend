@@ -2,10 +2,11 @@
 import { Fragment, useEffect, useState } from 'react'
 import {
   TrendingUp, Calendar, RefreshCw, Loader2, AlertCircle, X, Info, AlertTriangle,
-  ChevronRight, ChevronDown, Printer,
+  ChevronRight, ChevronDown,
 } from 'lucide-react'
 import { DashboardLayout } from '@/components/layout/DashboardLayout'
 import { reportsApi } from '../api-4d'
+import { DownloadPdfButton } from '../components/DownloadPdfButton'
 import {
   type IncomeComparative, type BalanceComparative, type CompareValue, type CompareSection,
   fmtMoney, fmtDate,
@@ -116,9 +117,12 @@ export default function ComparativosPage() {
             <p className="text-sm text-ink-tertiary mt-0.5">Compara dos períodos y ve cuánto cambió cada cuenta</p>
           </div>
           <div className="flex items-center gap-2">
-            <button onClick={() => window.print()} disabled={!data} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-edge-subtle border border-edge text-sm text-ink-secondary hover:text-ink-primary hover:border-edge-strong disabled:opacity-50 transition-all">
-              <Printer className="w-3.5 h-3.5" />Imprimir
-            </button>
+            <DownloadPdfButton
+              getPdf={() => (tab === 'income' ? reportsApi.incomeComparativePdf(from, to, cFrom, cTo) : reportsApi.balanceComparativePdf(asOf, cAsOf))}
+              filename={tab === 'income' ? `resultados-comparativo-${from}_${to}.pdf` : `balance-comparativo-${asOf}.pdf`}
+              disabled={!data}
+              onError={setError}
+            />
             <button onClick={load} disabled={loading} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-edge-subtle border border-edge text-sm text-ink-secondary hover:text-ink-primary hover:border-edge-strong disabled:opacity-50 transition-all">
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             </button>
