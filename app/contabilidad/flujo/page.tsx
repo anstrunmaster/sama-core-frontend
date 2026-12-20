@@ -7,7 +7,10 @@ import {
 } from 'lucide-react'
 import { DashboardLayout } from '@/components/layout/DashboardLayout'
 import { reportsApi } from '../api-4d'
-import { type CashFlowStatement, type CashFlowActivity, fmtMoney, fmtDate } from '../types-4d'
+import {
+  type CashFlowStatement, type CashFlowActivity, type CashFlowIndirectStatement, type CashFlowIndirectActivity,
+  fmtMoney, fmtDate,
+} from '../types-4d'
 
 const ACTIVITY_COLOR: Record<CashFlowActivity['key'], string> = {
   OPERATING: '#60a5fa',
@@ -23,6 +26,8 @@ export default function FlujoEfectivoPage() {
   const [from, setFrom] = useState(yearStart)
   const [to, setTo] = useState(todayStr)
   const [data, setData] = useState<CashFlowStatement | null>(null)
+  const [ind, setInd] = useState<CashFlowIndirectStatement | null>(null)
+  const [method, setMethod] = useState<'DIRECT' | 'INDIRECT'>('DIRECT')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [open, setOpen] = useState<Record<string, boolean>>({})
@@ -31,7 +36,8 @@ export default function FlujoEfectivoPage() {
     setLoading(true)
     setError('')
     try {
-      setData(await reportsApi.cashFlow(from, to))
+      if (method === 'DIRECT') setData(await reportsApi.cashFlow(from, to))
+      else setInd(await reportsApi.cashFlowIndirect(from, to))
     } catch (e: any) {
       setError(e.message || 'Error al cargar')
     } finally {
@@ -42,7 +48,7 @@ export default function FlujoEfectivoPage() {
   useEffect(() => {
     load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [from, to])
+  }, [from, to, method])
 
   function presetCurrentMonth() {
     const d = new Date()
@@ -61,29 +67,36 @@ export default function FlujoEfectivoPage() {
 
   const toggle = (k: string) => setOpen((o) => ({ ...o, [k]: !o[k] }))
 
+  // Datos comunes a ambos métodos (resumen, cuadre, advertencias, cuentas de efectivo).
+  const view = method === 'DIRECT' ? data : ind
+
   return (
     <DashboardLayout>
       <div className="p-6 space-y-5">
 
         {/* Header */}
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between print:hidden">
           <div>
             <div className="flex items-center gap-2 mb-0.5">
               <DollarSign className="w-4 h-4 text-blue-600 dark:text-blue-400" />
               <h1 className="text-lg font-bold text-ink-primary">Estado de Flujo de Efectivo</h1>
             </div>
             <p className="text-sm text-ink-tertiary mt-0.5">
-              Cobros y pagos reales del {fmtDate(from)} al {fmtDate(to)} (método directo)
+              {method === 'DIRECT'
+                ? `Cobros y pagos reales del ${fmtDate(from)} al ${fmtDate(to)} (método directo)`
+                : `Del resultado al efectivo, del ${fmtDate(from)} al ${fmtDate(to)} (método indirecto)`}
             </p>
           </div>
           <div className="flex items-center gap-2">
             <button
               onClick={() => window.print()}
-              disabled={!data}
+              disabled={!view}
+              title="Se abre el diálogo de impresión: elige «Guardar como PDF» como destino para descargarlo"
+
               className="flex items-center gap-2 px-3 py-2 rounded-lg bg-edge-subtle border border-edge text-sm text-ink-secondary hover:text-ink-primary hover:border-edge-strong disabled:opacity-50 transition-all"
             >
               <Printer className="w-3.5 h-3.5" />
-              Imprimir
+              Imprimir / PDF
             </button>
             <button
               onClick={load}
@@ -95,8 +108,31 @@ export default function FlujoEfectivoPage() {
           </div>
         </div>
 
+        {/* Método */}
+        <div className="flex items-center gap-1.5 print:hidden">
+          {([
+            { key: 'DIRECT', label: 'Método directo' },
+            { key: 'INDIRECT', label: 'Método indirecto' },
+          ] as const).map((m) => (
+            <button
+              key={m.key}
+              onClick={() => setMethod(m.key)}
+              className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-all ${
+                method === m.key
+                  ? 'bg-blue-500/10 border-blue-500/30 text-blue-600 dark:text-blue-400'
+                  : 'bg-edge-subtle border-edge text-ink-secondary hover:text-ink-primary hover:border-edge-strong'
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+          <span className="text-[11px] text-ink-tertiary ml-1">
+            Ambos llegan al mismo efectivo final; cambia la forma de explicarlo.
+          </span>
+        </div>
+
         {/* Ayuda */}
-        <div className="flex gap-2.5 px-4 py-3 rounded-lg bg-blue-500/10 border border-blue-500/20 text-xs text-ink-secondary">
+        <div className="flex gap-2.5 px-4 py-3 rounded-lg bg-blue-500/10 border border-blue-500/20 text-xs text-ink-secondary print:hidden">
           <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
           <div className="space-y-1">
             <p>
@@ -104,16 +140,25 @@ export default function FlujoEfectivoPage() {
               no aparece hasta que la cobras, y una compra a crédito no aparece hasta que la pagas.
               Por eso es distinto del Estado de Resultados, que sí cuenta lo facturado.
             </p>
-            <p>
-              <strong>De dónde sale:</strong> de los asientos contabilizados que tocan cuentas de caja o bancos.
-              Registra tus cobros y pagos desde <em>Bancos</em> para que aparezcan aquí. Haz clic en un renglón para
-              ver las cuentas que lo forman.
-            </p>
+            {method === 'DIRECT' ? (
+              <p>
+                <strong>De dónde sale:</strong> de los asientos contabilizados que tocan cuentas de caja o bancos.
+                Registra tus cobros y pagos desde <em>Bancos</em> para que aparezcan aquí. Haz clic en un renglón para
+                ver las cuentas que lo forman.
+              </p>
+            ) : (
+              <p>
+                <strong>Método indirecto:</strong> parte de la utilidad neta del Estado de Resultados y la convierte en
+                efectivo: suma los gastos que no sacan dinero (depreciación), resta lo que vendiste y aún no cobraste,
+                y suma lo que compraste y aún no pagaste. Luego muestra inversión y financiamiento. El total es el mismo
+                que el del método directo. Haz clic en un renglón para ver las cuentas que lo forman.
+              </p>
+            )}
           </div>
         </div>
 
         {/* Filtros */}
-        <div className="card p-4 space-y-3">
+        <div className="card p-4 space-y-3 print:hidden">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
               <label className="text-[10px] uppercase tracking-widest text-ink-tertiary font-semibold mb-1.5 flex items-center gap-1">
@@ -149,7 +194,7 @@ export default function FlujoEfectivoPage() {
 
         {/* Error */}
         {error && (
-          <div className="flex items-center justify-between px-4 py-3 rounded-lg bg-red-500/10 border border-red-500/20 text-sm text-red-600 dark:text-red-400">
+          <div className="flex items-center justify-between px-4 py-3 rounded-lg print:hidden bg-red-500/10 border border-red-500/20 text-sm text-red-600 dark:text-red-400">
             <div className="flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
@@ -160,19 +205,26 @@ export default function FlujoEfectivoPage() {
           </div>
         )}
 
-        {loading && !data && (
+        {loading && !view && (
           <div className="card py-16 text-center">
             <Loader2 className="w-6 h-6 text-blue-600 dark:text-blue-400 animate-spin mx-auto mb-3" />
             <p className="text-sm text-ink-tertiary">Calculando flujo de efectivo...</p>
           </div>
         )}
 
-        {data && (
+        {view && (
           <>
+            {/* Encabezado solo para impresión / PDF */}
+            <div className="hidden print:block text-center mb-2">
+              <div className="text-sm font-bold">Estado de Flujo de Efectivo ({method === 'DIRECT' ? 'método directo' : 'método indirecto'})</div>
+              <div className="text-xs">Del {fmtDate(view.period.from)} al {fmtDate(view.period.to)}</div>
+              <div className="text-[11px]">(Expresado en dólares de los Estados Unidos de América)</div>
+            </div>
+
             {/* Advertencias */}
-            {data.warnings.length > 0 && (
-              <div className="space-y-2">
-                {data.warnings.map((w) => (
+            {view.warnings.length > 0 && (
+              <div className="space-y-2 print:hidden">
+                {view.warnings.map((w) => (
                   <div key={w.code} className="flex gap-2.5 px-4 py-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-xs text-amber-700 dark:text-amber-400">
                     <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                     <span>{w.message}</span>
@@ -183,25 +235,27 @@ export default function FlujoEfectivoPage() {
 
             {/* Resumen */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              <StatCard label="Efectivo al inicio" value={data.opening_cash} icon={Wallet} color="#94a3b8" />
+              <StatCard label="Efectivo al inicio" value={view.opening_cash} icon={Wallet} color="#94a3b8" />
               <StatCard
                 label="Variación del período"
-                value={data.net_change}
-                icon={data.net_change >= 0 ? ArrowDownCircle : ArrowUpCircle}
-                color={data.net_change >= 0 ? '#22c55e' : '#f87171'}
+                value={view.net_change}
+                icon={view.net_change >= 0 ? ArrowDownCircle : ArrowUpCircle}
+                color={view.net_change >= 0 ? '#22c55e' : '#f87171'}
               />
-              <StatCard label="Efectivo al final" value={data.closing_cash} icon={Wallet} color="#60a5fa" emphasized />
+              <StatCard label="Efectivo al final" value={view.closing_cash} icon={Wallet} color="#60a5fa" emphasized />
               <div className="card p-4">
                 <div className="flex items-center gap-1.5 mb-2">
-                  {data.reconciliation.ok
+                  {view.reconciliation.ok
                     ? <CheckCircle2 className="w-3 h-3 text-green-500" />
                     : <AlertTriangle className="w-3 h-3 text-amber-500" />}
                   <span className="text-[10px] uppercase tracking-widest text-ink-tertiary font-semibold">Cuadre</span>
                 </div>
-                <div className={`text-sm font-bold ${data.reconciliation.ok ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400'}`}>
-                  {data.reconciliation.ok ? 'Cuadra con caja y bancos' : `Diferencia ${fmtMoney(data.reconciliation.difference)}`}
+                <div className={`text-sm font-bold ${view.reconciliation.ok ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                  {view.reconciliation.ok ? 'Cuadra con caja y bancos' : `Diferencia ${fmtMoney(view.reconciliation.difference)}`}
                 </div>
-                <div className="text-[10px] text-ink-tertiary mt-0.5">{data.entries_counted} asiento(s) con movimiento</div>
+                {data && method === 'DIRECT' && (
+                  <div className="text-[10px] text-ink-tertiary mt-0.5">{data.entries_counted} asiento(s) con movimiento</div>
+                )}
               </div>
             </div>
 
@@ -211,15 +265,15 @@ export default function FlujoEfectivoPage() {
                 <tbody>
                   <tr className="border-b border-edge-subtle">
                     <td className="px-5 py-3 text-xs font-semibold text-ink-secondary" colSpan={2}>Efectivo al inicio del período</td>
-                    <td className="px-5 py-3 text-right font-mono text-sm font-bold tabular-nums text-ink-primary">{fmtMoney(data.opening_cash)}</td>
+                    <td className="px-5 py-3 text-right font-mono text-sm font-bold tabular-nums text-ink-primary">{fmtMoney(view.opening_cash)}</td>
                   </tr>
 
-                  {data.activities.map((act) => {
-                    const color = ACTIVITY_COLOR[act.key]
-                    return (
-                      <ActivityBlock key={act.key} act={act} color={color} open={open} toggle={toggle} />
-                    )
-                  })}
+                  {method === 'DIRECT' && data && data.activities.map((act) => (
+                    <ActivityBlock key={act.key} act={act} color={ACTIVITY_COLOR[act.key]} open={open} toggle={toggle} />
+                  ))}
+                  {method === 'INDIRECT' && ind && ind.activities.map((act) => (
+                    <IndirectActivityBlock key={act.key} act={act} color={ACTIVITY_COLOR[act.key]} open={open} toggle={toggle} />
+                  ))}
 
                   <tr className="bg-blue-500/10 border-y border-blue-500/20">
                     <td className="px-5 py-3" colSpan={2}>
@@ -227,8 +281,8 @@ export default function FlujoEfectivoPage() {
                         Variación neta del efectivo
                       </span>
                     </td>
-                    <td className={`px-5 py-3 text-right font-mono text-base font-bold tabular-nums ${data.net_change >= 0 ? 'text-blue-600 dark:text-blue-400' : 'text-red-600 dark:text-red-400'}`}>
-                      {fmtMoney(data.net_change)}
+                    <td className={`px-5 py-3 text-right font-mono text-base font-bold tabular-nums ${view.net_change >= 0 ? 'text-blue-600 dark:text-blue-400' : 'text-red-600 dark:text-red-400'}`}>
+                      {fmtMoney(view.net_change)}
                     </td>
                   </tr>
                   <tr className="bg-green-500/10">
@@ -238,7 +292,7 @@ export default function FlujoEfectivoPage() {
                       </span>
                     </td>
                     <td className="px-5 py-4 text-right font-mono text-xl font-bold tabular-nums text-green-600 dark:text-green-400">
-                      {fmtMoney(data.closing_cash)}
+                      {fmtMoney(view.closing_cash)}
                     </td>
                   </tr>
                 </tbody>
@@ -246,7 +300,7 @@ export default function FlujoEfectivoPage() {
             </div>
 
             {/* Cuentas de efectivo */}
-            {data.cash_accounts.length > 0 && (
+            {view.cash_accounts.length > 0 && (
               <div className="card overflow-hidden">
                 <div className="px-5 py-3 border-b border-edge-subtle">
                   <span className="text-[10px] uppercase tracking-widest text-ink-tertiary font-semibold">
@@ -262,7 +316,7 @@ export default function FlujoEfectivoPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {data.cash_accounts.map((a) => (
+                    {view.cash_accounts.map((a) => (
                       <tr key={a.id} className="border-t border-edge-subtle">
                         <td className="px-5 py-2.5 text-sm text-ink-primary">
                           <span className="font-mono text-[11px] text-ink-tertiary mr-2">{a.code}</span>{a.name}
@@ -307,6 +361,80 @@ function Amount({ value }: { value: number }) {
   return <>{value < 0 ? `(${fmtMoney(Math.abs(value))})` : fmtMoney(value)}</>
 }
 
+function ConceptRow({ k, label, help, amount, accounts, note, isOpen, toggle }: {
+  k: string
+  label: string
+  help: string
+  amount: number
+  accounts: { code: string; name: string; amount: number }[]
+  note?: string
+  isOpen: boolean
+  toggle: (k: string) => void
+}) {
+  return (
+    <FragmentRows>
+      <tr
+        onClick={() => toggle(k)}
+        className="border-b border-edge-subtle hover:bg-edge-subtle transition-colors cursor-pointer"
+        title={help}
+      >
+        <td className="px-5 py-2.5 w-8 text-ink-tertiary">
+          {isOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+        </td>
+        <td className="px-2 py-2.5 text-sm text-ink-primary">
+          {label}
+          {note && <span className="ml-2 text-[10px] text-ink-tertiary">{note}</span>}
+        </td>
+        <td className={`px-5 py-2.5 text-right font-mono text-sm font-semibold tabular-nums whitespace-nowrap ${amount < 0 ? 'text-red-600 dark:text-red-400' : 'text-ink-primary'}`}>
+          <Amount value={amount} />
+        </td>
+      </tr>
+      {isOpen && (
+        <>
+          <tr className="bg-edge-subtle/50">
+            <td />
+            <td colSpan={2} className="px-2 py-1.5 text-[11px] text-ink-tertiary">{help}</td>
+          </tr>
+          {accounts.map((a) => (
+            <tr key={a.code} className="bg-edge-subtle/50">
+              <td />
+              <td className="px-2 py-1.5 text-xs text-ink-secondary">
+                <span className="font-mono text-[11px] text-ink-tertiary mr-2">{a.code}</span>{a.name}
+              </td>
+              <td className="px-5 py-1.5 text-right font-mono text-xs tabular-nums text-ink-secondary whitespace-nowrap">
+                <Amount value={a.amount} />
+              </td>
+            </tr>
+          ))}
+        </>
+      )}
+    </FragmentRows>
+  )
+}
+
+function ActivityHeader({ label, color }: { label: string; color: string }) {
+  return (
+    <tr style={{ backgroundColor: `${color}12` }}>
+      <td colSpan={3} className="px-5 py-2">
+        <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color }}>{label}</span>
+      </td>
+    </tr>
+  )
+}
+
+function ActivityTotal({ label, total, color }: { label: string; total: number; color: string }) {
+  return (
+    <tr className="bg-edge-subtle border-b border-edge-subtle">
+      <td className="px-5 py-2.5" colSpan={2}>
+        <span className="text-xs font-semibold text-ink-secondary">Flujo neto de {label.toLowerCase()}</span>
+      </td>
+      <td className="px-5 py-2.5 text-right font-mono text-sm font-bold tabular-nums" style={{ color }}>
+        <Amount value={total} />
+      </td>
+    </tr>
+  )
+}
+
 function ActivityBlock({ act, color, open, toggle }: {
   act: CashFlowActivity
   color: string
@@ -315,11 +443,7 @@ function ActivityBlock({ act, color, open, toggle }: {
 }) {
   return (
     <>
-      <tr style={{ backgroundColor: `${color}12` }}>
-        <td colSpan={3} className="px-5 py-2">
-          <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color }}>{act.label}</span>
-        </td>
-      </tr>
+      <ActivityHeader label={act.label} color={color} />
       {act.concepts.length === 0 && (
         <tr className="border-b border-edge-subtle">
           <td colSpan={3} className="px-5 py-2.5 text-xs text-ink-tertiary">Sin movimientos en el período.</td>
@@ -327,55 +451,65 @@ function ActivityBlock({ act, color, open, toggle }: {
       )}
       {act.concepts.map((c) => {
         const k = `${act.key}:${c.key}`
-        const isOpen = !!open[k]
         return (
-          <FragmentRows key={k}>
-            <tr
-              onClick={() => toggle(k)}
-              className="border-b border-edge-subtle hover:bg-edge-subtle transition-colors cursor-pointer"
-              title={c.help}
-            >
-              <td className="px-5 py-2.5 w-8 text-ink-tertiary">
-                {isOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-              </td>
-              <td className="px-2 py-2.5 text-sm text-ink-primary">
-                {c.label}
-                <span className="ml-2 text-[10px] text-ink-tertiary">{c.entries} asiento(s)</span>
-              </td>
-              <td className={`px-5 py-2.5 text-right font-mono text-sm font-semibold tabular-nums whitespace-nowrap ${c.amount < 0 ? 'text-red-600 dark:text-red-400' : 'text-ink-primary'}`}>
-                <Amount value={c.amount} />
-              </td>
-            </tr>
-            {isOpen && (
-              <>
-                <tr className="bg-edge-subtle/50">
-                  <td />
-                  <td colSpan={2} className="px-2 py-1.5 text-[11px] text-ink-tertiary">{c.help}</td>
-                </tr>
-                {c.accounts.map((a) => (
-                  <tr key={a.code} className="bg-edge-subtle/50">
-                    <td />
-                    <td className="px-2 py-1.5 text-xs text-ink-secondary">
-                      <span className="font-mono text-[11px] text-ink-tertiary mr-2">{a.code}</span>{a.name}
-                    </td>
-                    <td className="px-5 py-1.5 text-right font-mono text-xs tabular-nums text-ink-secondary whitespace-nowrap">
-                      <Amount value={a.amount} />
-                    </td>
-                  </tr>
-                ))}
-              </>
-            )}
-          </FragmentRows>
+          <ConceptRow
+            key={k}
+            k={k}
+            label={c.label}
+            help={c.help}
+            amount={c.amount}
+            accounts={c.accounts}
+            note={`${c.entries} asiento(s)`}
+            isOpen={!!open[k]}
+            toggle={toggle}
+          />
         )
       })}
-      <tr className="bg-edge-subtle border-b border-edge-subtle">
-        <td className="px-5 py-2.5" colSpan={2}>
-          <span className="text-xs font-semibold text-ink-secondary">Flujo neto de {act.label.toLowerCase()}</span>
-        </td>
-        <td className="px-5 py-2.5 text-right font-mono text-sm font-bold tabular-nums" style={{ color }}>
-          <Amount value={act.total} />
-        </td>
-      </tr>
+      <ActivityTotal label={act.label} total={act.total} color={color} />
+    </>
+  )
+}
+
+function IndirectActivityBlock({ act, color, open, toggle }: {
+  act: CashFlowIndirectActivity
+  color: string
+  open: Record<string, boolean>
+  toggle: (k: string) => void
+}) {
+  const empty = act.sections.every((s) => s.rows.length === 0)
+  return (
+    <>
+      <ActivityHeader label={act.label} color={color} />
+      {empty && (
+        <tr className="border-b border-edge-subtle">
+          <td colSpan={3} className="px-5 py-2.5 text-xs text-ink-tertiary">Sin movimientos en el período.</td>
+        </tr>
+      )}
+      {act.sections.map((sec) => (
+        <FragmentRows key={sec.key}>
+          {sec.label && sec.rows.length > 0 && (
+            <tr className="border-b border-edge-subtle">
+              <td colSpan={3} className="px-5 py-1.5 text-[11px] font-semibold text-ink-secondary">{sec.label}</td>
+            </tr>
+          )}
+          {sec.rows.map((r) => {
+            const k = `${act.key}:${sec.key}:${r.key}`
+            return (
+              <ConceptRow
+                key={k}
+                k={k}
+                label={r.label}
+                help={r.help}
+                amount={r.amount}
+                accounts={r.accounts}
+                isOpen={!!open[k]}
+                toggle={toggle}
+              />
+            )
+          })}
+        </FragmentRows>
+      ))}
+      <ActivityTotal label={act.label} total={act.total} color={color} />
     </>
   )
 }

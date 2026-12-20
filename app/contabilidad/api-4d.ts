@@ -4,6 +4,7 @@ import type {
   ClosingPreview,
   ClosingStatus,
   CashFlowStatement,
+  CashFlowIndirectStatement,
   EquityStatement,
   IncomeComparative,
   BalanceComparative,
@@ -66,6 +67,13 @@ export const reportsApi = {
     if (to) qs.set('to', to)
     const q = qs.toString()
     return request(`/accounting/reports/cash-flow${q ? `?${q}` : ''}`)
+  },
+  cashFlowIndirect: (from?: string, to?: string): Promise<CashFlowIndirectStatement> => {
+    const qs = new URLSearchParams()
+    if (from) qs.set('from', from)
+    if (to) qs.set('to', to)
+    const q = qs.toString()
+    return request(`/accounting/reports/cash-flow-indirect${q ? `?${q}` : ''}`)
   },
   equityChanges: (from?: string, to?: string): Promise<EquityStatement> => {
     const qs = new URLSearchParams()

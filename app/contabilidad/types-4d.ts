@@ -216,6 +216,32 @@ export interface CashFlowStatement {
   warnings: { code: string; message: string }[]
 }
 
+export interface CashFlowIndirectRow {
+  key: string
+  label: string
+  help: string
+  amount: number
+  accounts: { code: string; name: string; amount: number }[]
+}
+export interface CashFlowIndirectActivity {
+  key: 'OPERATING' | 'INVESTING' | 'FINANCING'
+  label: string
+  total: number
+  sections: { key: string; label: string | null; rows: CashFlowIndirectRow[] }[]
+}
+export interface CashFlowIndirectStatement {
+  method: 'INDIRECT'
+  period: { from: string; to: string }
+  opening_cash: number
+  net_change: number
+  closing_cash: number
+  reconciliation: { difference: number; ok: boolean }
+  net_income: number
+  activities: CashFlowIndirectActivity[]
+  cash_accounts: { id: string; code: string; name: string; opening: number; closing: number }[]
+  warnings: { code: string; message: string }[]
+}
+
 export type EquityColumnKey = 'CAPITAL' | 'RESERVES' | 'OCI' | 'RETAINED' | 'RESULT'
 export interface EquityRow {
   key: string
