@@ -55,6 +55,19 @@ export const taxReportsApi = {
   return data.data ?? data
 },
 
+  /** PDF del Formulario 103 / 104 (lo genera el backend). */
+  formPdf: async (form: '103' | '104', period: TaxPeriod): Promise<Blob> => {
+    const res = await fetch(
+      `${API_URL}/tax-reports/form-${form}/pdf?year=${period.year}&month=${period.month}`,
+      { credentials: 'include' },
+    )
+    if (!res.ok) {
+      const body = await res.json().catch(() => null)
+      throw new ApiError(body?.message || `No se pudo generar el PDF (error ${res.status})`, res.status)
+    }
+    return res.blob()
+  },
+
   form104: (period: TaxPeriod) =>
     get<Form104Response>('/tax-reports/form-104', period),
 

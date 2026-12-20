@@ -1,7 +1,8 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { Receipt, AlertCircle, Info, FileText, Printer, ShoppingCart } from 'lucide-react'
+import { Receipt, AlertCircle, Info, FileText, ShoppingCart } from 'lucide-react'
 import { taxReportsApi, fmtMoney, fmtNumber } from '../api'
+import { DownloadPdfButton } from '@/app/contabilidad/components/DownloadPdfButton'
 import { periodLabel, type Form104Response, type TaxPeriod } from '../types'
 
 interface Props {
@@ -16,6 +17,7 @@ export function Form104View({ period }: Props) {
   const [data, setData] = useState<Form104Response | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [pdfError, setPdfError] = useState('')
 
   useEffect(() => {
     let cancelled = false
@@ -69,12 +71,18 @@ export function Form104View({ period }: Props) {
               {data.tenant.name} · RUC {data.tenant.ruc} · {periodLabel(period)}
             </div>
           </div>
-          <button onClick={() => window.print()} className="btn btn-ghost" title="Imprimir">
-            <Printer className="w-4 h-4" />
-            Imprimir
-          </button>
+          <DownloadPdfButton
+            getPdf={() => taxReportsApi.formPdf('104', period)}
+            filename={`formulario-104-${period.year}-${String(period.month).padStart(2, '0')}.pdf`}
+            onError={setPdfError}
+          />
         </div>
 
+        {pdfError && (
+          <div className="mt-3 flex items-center gap-2 text-xs text-red-600 dark:text-red-400">
+            <AlertCircle className="w-3.5 h-3.5" />{pdfError}
+          </div>
+        )}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-5 pt-5 border-t border-edge-subtle">
           <Stat label="Facturas autorizadas" value={fmtNumber(data.invoice_count)} />
           <Stat label="Compras registradas" value={fmtNumber(data.purchase_count ?? 0)} />

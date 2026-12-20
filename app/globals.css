@@ -280,8 +280,7 @@
 .stagger > *:nth-child(5) { animation-delay: 200ms; }
 
 @media print {
-  /* Nómina: se imprime solo el recibo abierto (modal #payroll-slip). */
-  body:has(#payroll-slip) * {
+  body * {
     visibility: hidden;
   }
 
@@ -295,37 +294,5 @@
     left: 0;
     top: 0;
     width: 100%;
-  }
-
-  /* Reportes (flujo, balances, notas, etc.): se imprime el contenido sin el menú lateral,
-     sin el recorte de scroll del layout y en blanco y negro para que salga legible
-     también si el usuario tiene el tema oscuro. */
-  body:not(:has(#payroll-slip)) aside {
-    display: none !important;
-  }
-
-  html:not(:has(#payroll-slip)),
-  body:not(:has(#payroll-slip)) {
-    height: auto !important;
-    overflow: visible !important;
-  }
-
-  body:not(:has(#payroll-slip)) .h-screen,
-  body:not(:has(#payroll-slip)) main {
-    height: auto !important;
-    overflow: visible !important;
-    display: block !important;
-  }
-
-  body:not(:has(#payroll-slip)) main,
-  body:not(:has(#payroll-slip)) main * {
-    color: #111 !important;
-    background: transparent !important;
-    border-color: #bbb !important;
-    box-shadow: none !important;
-  }
-
-  body:not(:has(#payroll-slip)) tr {
-    break-inside: avoid;
   }
 }

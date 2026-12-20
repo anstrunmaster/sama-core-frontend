@@ -102,6 +102,9 @@ export const reportsApi = {
   /** PDF de las Notas a los Estados Financieros. */
   notesPdf: (asOf?: string): Promise<Blob> =>
     pdfRequest('/accounting/reports/notes/pdf', { as_of: asOf }),
+  /** PDF de la Balanza de Comprobación. */
+  trialBalancePdf: (asOf?: string): Promise<Blob> =>
+    pdfRequest('/accounting/reports/trial-balance/pdf', { as_of: asOf }),
   cashFlowIndirect: (from?: string, to?: string): Promise<CashFlowIndirectStatement> => {
     const qs = new URLSearchParams()
     if (from) qs.set('from', from)
