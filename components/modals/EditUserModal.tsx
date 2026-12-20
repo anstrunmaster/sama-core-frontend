@@ -63,6 +63,7 @@ const MODULE_GROUPS = [
       { label: 'Est. Resultados', module: 'contabilidad.resultados' },
       { label: 'Flujo de Efectivo', module: 'contabilidad.flujo' },
       { label: 'Cambios Patrimonio', module: 'contabilidad.patrimonio' },
+      { label: 'Comparativos', module: 'contabilidad.comparativos' },
       { label: 'Balanza',         module: 'contabilidad.balanza' },
     ],
   },

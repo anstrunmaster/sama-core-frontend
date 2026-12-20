@@ -101,6 +101,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: '/contabilidad/resultados', label: 'Est. Resultados',   icon: LineChart,  module: 'contabilidad.resultados' },
       { href: '/contabilidad/flujo',    label: 'Flujo de Efectivo', icon: DollarSign, module: 'contabilidad.flujo' },
       { href: '/contabilidad/patrimonio', label: 'Cambios Patrimonio', icon: Layers, module: 'contabilidad.patrimonio' },
+      { href: '/contabilidad/comparativos', label: 'Comparativos', icon: TrendingUp, module: 'contabilidad.comparativos' },
       { href: '/contabilidad/balanza',    label: 'Balanza',           icon: ListChecks, module: 'contabilidad.balanza' },
     ],
   },

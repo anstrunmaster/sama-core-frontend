@@ -238,3 +238,30 @@ export interface EquityStatement {
   reconciliation: { expected_total: number; difference: number; ok: boolean }
   warnings: { code: string; message: string }[]
 }
+
+export interface CompareValue { current: number; previous: number; change: number; change_pct: number | null }
+export interface CompareLine extends CompareValue { account_id: string; code: string; name: string }
+export interface CompareSection { accounts: CompareLine[]; total: CompareValue }
+export interface IncomeComparative {
+  period: { from: string; to: string }
+  compare_period: { from: string; to: string }
+  income: CompareSection
+  cost_of_sales: CompareSection
+  gross_profit: CompareValue
+  operating_expenses: CompareSection
+  net_income: CompareValue
+  margins: {
+    gross: { current: number; previous: number; change_pp: number }
+    net: { current: number; previous: number; change_pp: number }
+  }
+  warnings: { code: string; message: string }[]
+}
+export interface BalanceComparative {
+  as_of: string
+  compare_as_of: string
+  assets: CompareSection
+  liabilities: CompareSection
+  equity: CompareSection
+  balanced: { current: boolean; previous: boolean }
+  warnings: { code: string; message: string }[]
+}
