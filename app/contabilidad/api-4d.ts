@@ -7,6 +7,7 @@ import type {
   EquityStatement,
   IncomeComparative,
   BalanceComparative,
+  MarginsReport,
   IncomeStatement,
   TrialBalance,
 } from './types-4d'
@@ -79,6 +80,13 @@ export const reportsApi = {
   balanceComparative: (asOf: string, cAsOf: string): Promise<BalanceComparative> => {
     const qs = new URLSearchParams({ as_of: asOf, compare_as_of: cAsOf })
     return request(`/accounting/reports/comparative/balance-sheet?${qs.toString()}`)
+  },
+  margins: (from?: string, to?: string): Promise<MarginsReport> => {
+    const qs = new URLSearchParams()
+    if (from) qs.set('from', from)
+    if (to) qs.set('to', to)
+    const q = qs.toString()
+    return request(`/accounting/reports/margins${q ? `?${q}` : ''}`)
   },
   trialBalance: (asOf?: string): Promise<TrialBalance> => {
     const q = asOf ? `?as_of=${asOf}` : ''

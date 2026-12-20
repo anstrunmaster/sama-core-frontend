@@ -265,3 +265,29 @@ export interface BalanceComparative {
   balanced: { current: boolean; previous: boolean }
   warnings: { code: string; message: string }[]
 }
+
+export interface MarginRow {
+  key: string
+  name: string
+  code: string | null
+  quantity: number
+  revenue: number
+  cost: number
+  profit: number
+  margin_pct: number | null
+  share_pct: number | null
+  invoices: number
+  uncosted_revenue: number
+  incomplete: boolean
+}
+export interface MarginsReport {
+  period: { from: string; to: string }
+  by_product: MarginRow[]
+  by_customer: MarginRow[]
+  totals: { revenue: number; cost: number; profit: number; margin_pct: number | null }
+  uncosted: { revenue: number; lines: number }
+  lines_without_product: number
+  unallocated_credit_notes: { amount: number; count: number }
+  ledger: { income: number; cost_of_sales: number; income_diff: number; cost_diff: number; ok: boolean }
+  warnings: { code: string; message: string }[]
+}
