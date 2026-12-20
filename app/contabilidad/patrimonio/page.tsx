@@ -2,10 +2,11 @@
 import { Fragment, useEffect, useState } from 'react'
 import {
   Layers, Calendar, RefreshCw, Loader2, AlertCircle, X, Info,
-  CheckCircle2, AlertTriangle, ChevronRight, ChevronDown, Printer, Wallet,
+  CheckCircle2, AlertTriangle, ChevronRight, ChevronDown, Wallet,
 } from 'lucide-react'
 import { DashboardLayout } from '@/components/layout/DashboardLayout'
 import { reportsApi } from '../api-4d'
+import { DownloadPdfButton } from '../components/DownloadPdfButton'
 import { type EquityStatement, type EquityColumnKey, fmtMoney, fmtDate } from '../types-4d'
 
 const Amount = ({ value }: { value: number }) => (
@@ -74,14 +75,12 @@ export default function PatrimonioPage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <button
-              onClick={() => window.print()}
+            <DownloadPdfButton
+              getPdf={() => reportsApi.equityChangesPdf(from, to)}
+              filename={`cambios-patrimonio-${from}_${to}.pdf`}
               disabled={!data}
-              className="flex items-center gap-2 px-3 py-2 rounded-lg bg-edge-subtle border border-edge text-sm text-ink-secondary hover:text-ink-primary hover:border-edge-strong disabled:opacity-50 transition-all"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              Imprimir
-            </button>
+              onError={setError}
+            />
             <button
               onClick={load}
               disabled={loading}

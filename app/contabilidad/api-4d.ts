@@ -96,6 +96,12 @@ export const reportsApi = {
   /** PDF del Estado de Resultados del período. */
   incomeStatementPdf: (from?: string, to?: string): Promise<Blob> =>
     pdfRequest('/accounting/reports/income-statement/pdf', { from, to }),
+  /** PDF del Estado de Cambios en el Patrimonio (hoja horizontal). */
+  equityChangesPdf: (from?: string, to?: string): Promise<Blob> =>
+    pdfRequest('/accounting/reports/equity-changes/pdf', { from, to }),
+  /** PDF de las Notas a los Estados Financieros. */
+  notesPdf: (asOf?: string): Promise<Blob> =>
+    pdfRequest('/accounting/reports/notes/pdf', { as_of: asOf }),
   cashFlowIndirect: (from?: string, to?: string): Promise<CashFlowIndirectStatement> => {
     const qs = new URLSearchParams()
     if (from) qs.set('from', from)
