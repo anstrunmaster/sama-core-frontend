@@ -9,6 +9,7 @@ import {
   BookOpen, FileEdit, BookText, Library, Inbox, Settings, Scale,
   LineChart, Lock, ChevronDown,FilePlus,FileX,FileSearch,Briefcase,ListChecks,DollarSign,Tag, TrendingUp, TrendingDown,
   Fingerprint,
+  Layers,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/hooks/useAuth'
@@ -99,6 +100,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: '/contabilidad/balance',    label: 'Balance General',   icon: Scale,      module: 'contabilidad.balance' },
       { href: '/contabilidad/resultados', label: 'Est. Resultados',   icon: LineChart,  module: 'contabilidad.resultados' },
       { href: '/contabilidad/flujo',    label: 'Flujo de Efectivo', icon: DollarSign, module: 'contabilidad.flujo' },
+      { href: '/contabilidad/patrimonio', label: 'Cambios Patrimonio', icon: Layers, module: 'contabilidad.patrimonio' },
       { href: '/contabilidad/balanza',    label: 'Balanza',           icon: ListChecks, module: 'contabilidad.balanza' },
     ],
   },

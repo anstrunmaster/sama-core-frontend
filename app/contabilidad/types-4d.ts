@@ -215,3 +215,26 @@ export interface CashFlowStatement {
   entries_counted: number
   warnings: { code: string; message: string }[]
 }
+
+export type EquityColumnKey = 'CAPITAL' | 'RESERVES' | 'OCI' | 'RETAINED' | 'RESULT'
+export interface EquityRow {
+  key: string
+  label: string
+  help: string
+  cells: Record<EquityColumnKey, number>
+  total: number
+  entries: number
+  accounts: { code: string; name: string; amount: number }[]
+}
+export interface EquityStatement {
+  period: { from: string; to: string }
+  columns: { key: EquityColumnKey; label: string; help: string }[]
+  opening: Record<EquityColumnKey, number>
+  opening_total: number
+  rows: EquityRow[]
+  closing: Record<EquityColumnKey, number>
+  closing_total: number
+  result_breakdown: { income: number; costs_expenses: number; net: number }
+  reconciliation: { expected_total: number; difference: number; ok: boolean }
+  warnings: { code: string; message: string }[]
+}
