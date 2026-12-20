@@ -31,6 +31,8 @@ export function BankAccountsTab({ refreshKey, onChange }: Props) {
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<BankAccount | null>(null)
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null)
+  // Posición del menú (fixed): así no lo recorta el contenedor con scroll de la tabla.
+  const [menuPos, setMenuPos] = useState<{ right: number; top?: number; bottom?: number }>({ right: 16, top: 0 })
 
   const loadAccounts = useCallback(async () => {
     setLoading(true)
@@ -52,7 +54,13 @@ export function BankAccountsTab({ refreshKey, onChange }: Props) {
     const handler = () => setMenuOpenId(null)
     if (menuOpenId) {
       window.addEventListener('click', handler)
-      return () => window.removeEventListener('click', handler)
+      window.addEventListener('scroll', handler, true)
+      window.addEventListener('resize', handler)
+      return () => {
+        window.removeEventListener('click', handler)
+        window.removeEventListener('scroll', handler, true)
+        window.removeEventListener('resize', handler)
+      }
     }
   }, [menuOpenId])
 
@@ -181,6 +189,12 @@ export function BankAccountsTab({ refreshKey, onChange }: Props) {
                       <button
                         onClick={(e) => {
                           e.stopPropagation()
+                          const r = e.currentTarget.getBoundingClientRect()
+                          const right = Math.max(8, window.innerWidth - r.right)
+                          // Si no cabe debajo, se abre hacia arriba.
+                          setMenuPos(r.bottom + 190 > window.innerHeight
+                            ? { right, bottom: window.innerHeight - r.top + 4 }
+                            : { right, top: r.bottom + 4 })
                           setMenuOpenId(menuOpenId === acc.id ? null : acc.id)
                         }}
                         className="p-1.5 rounded-lg text-ink-tertiary hover:text-ink-primary hover:bg-edge transition-all focus:outline-none"
@@ -191,7 +205,8 @@ export function BankAccountsTab({ refreshKey, onChange }: Props) {
 
                       {menuOpenId === acc.id && (
                         <div
-                          className="absolute right-4 top-12 z-10 w-48 bg-surface border border-edge rounded-xl shadow-2xl py-1"
+                          className="fixed z-50 w-48 bg-surface border border-edge rounded-xl shadow-2xl py-1"
+                          style={{ right: menuPos.right, top: menuPos.top, bottom: menuPos.bottom }}
                           onClick={(e) => e.stopPropagation()}
                         >
                           <button

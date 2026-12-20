@@ -31,6 +31,8 @@ export function ProveedoresTab() {
 
   // Menú contextual abierto
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null)
+  // Posición del menú (fixed): así no lo recorta el contenedor con scroll de la tabla.
+  const [menuPos, setMenuPos] = useState<{ right: number; top?: number; bottom?: number }>({ right: 16, top: 0 })
 
   // Modal de crear/editar
   const [modalOpen, setModalOpen] = useState(false)
@@ -291,7 +293,15 @@ export function ProveedoresTab() {
                       <td className="px-4 py-3">
                         <div className="relative">
                           <button
-                            onClick={() => setMenuOpenId(menuOpenId === s.id ? null : s.id)}
+                            onClick={(e) => {
+                              const r = e.currentTarget.getBoundingClientRect()
+                              const right = Math.max(8, window.innerWidth - r.right)
+                              // Si no cabe debajo, se abre hacia arriba.
+                              setMenuPos(r.bottom + 190 > window.innerHeight
+                                ? { right, bottom: window.innerHeight - r.top + 4 }
+                                : { right, top: r.bottom + 4 })
+                              setMenuOpenId(menuOpenId === s.id ? null : s.id)
+                            }}
                             className="p-1.5 rounded-lg hover:bg-edge text-ink-tertiary hover:text-ink-primary transition-colors"
                           >
                             <MoreVertical className="w-4 h-4" />
@@ -302,7 +312,10 @@ export function ProveedoresTab() {
                                 className="fixed inset-0 z-10"
                                 onClick={() => setMenuOpenId(null)}
                               />
-                              <div className="absolute right-0 top-full mt-1 z-20 card-raised rounded-lg shadow-xl min-w-[160px] overflow-hidden">
+                              <div
+                                className="fixed z-50 card-raised rounded-lg shadow-xl min-w-[160px] overflow-hidden"
+                                style={{ right: menuPos.right, top: menuPos.top, bottom: menuPos.bottom }}
+                              >
                                 <button
                                   onClick={() => openEdit(s)}
                                   className="flex items-center gap-2 w-full px-3 py-2 text-xs text-ink-primary hover:bg-edge-subtle text-left"
