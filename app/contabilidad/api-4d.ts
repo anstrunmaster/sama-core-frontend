@@ -49,6 +49,25 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (body?.data ?? body) as T
 }
 
+/** Descarga un PDF generado por el backend. Devuelve el blob para guardarlo. */
+async function pdfRequest(path: string, params: Record<string, string | undefined>): Promise<Blob> {
+  const qs = new URLSearchParams()
+  for (const [k, v] of Object.entries(params)) if (v) qs.set(k, v)
+  const res = await fetch(`${API_URL}${path}?${qs}`, { credentials: 'include' })
+  if (res.status === 401) {
+    if (typeof window !== 'undefined') {
+      localStorage.clear()
+      window.location.href = '/login'
+    }
+    throw new Error('No autorizado')
+  }
+  if (!res.ok) {
+    const body = await res.json().catch(() => null)
+    throw new Error(body?.message || `No se pudo generar el PDF (error ${res.status})`)
+  }
+  return res.blob()
+}
+
 export const reportsApi = {
   balanceSheet: (asOf?: string): Promise<BalanceSheet> => {
     const q = asOf ? `?as_of=${asOf}` : ''
@@ -68,25 +87,15 @@ export const reportsApi = {
     const q = qs.toString()
     return request(`/accounting/reports/cash-flow${q ? `?${q}` : ''}`)
   },
-  /** PDF paginado del flujo de efectivo (lo genera el backend). Devuelve el blob para descargar. */
-  cashFlowPdf: async (method: 'DIRECT' | 'INDIRECT', from?: string, to?: string): Promise<Blob> => {
-    const qs = new URLSearchParams({ method })
-    if (from) qs.set('from', from)
-    if (to) qs.set('to', to)
-    const res = await fetch(`${API_URL}/accounting/reports/cash-flow/pdf?${qs}`, { credentials: 'include' })
-    if (res.status === 401) {
-      if (typeof window !== 'undefined') {
-        localStorage.clear()
-        window.location.href = '/login'
-      }
-      throw new Error('No autorizado')
-    }
-    if (!res.ok) {
-      const body = await res.json().catch(() => null)
-      throw new Error(body?.message || `No se pudo generar el PDF (error ${res.status})`)
-    }
-    return res.blob()
-  },
+  /** PDF paginado del flujo de efectivo (lo genera el backend). */
+  cashFlowPdf: (method: 'DIRECT' | 'INDIRECT', from?: string, to?: string): Promise<Blob> =>
+    pdfRequest('/accounting/reports/cash-flow/pdf', { method, from, to }),
+  /** PDF del Balance General a la fecha de corte. */
+  balanceSheetPdf: (asOf?: string): Promise<Blob> =>
+    pdfRequest('/accounting/reports/balance-sheet/pdf', { as_of: asOf }),
+  /** PDF del Estado de Resultados del período. */
+  incomeStatementPdf: (from?: string, to?: string): Promise<Blob> =>
+    pdfRequest('/accounting/reports/income-statement/pdf', { from, to }),
   cashFlowIndirect: (from?: string, to?: string): Promise<CashFlowIndirectStatement> => {
     const qs = new URLSearchParams()
     if (from) qs.set('from', from)
