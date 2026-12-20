@@ -3,10 +3,11 @@ import { useEffect, useState } from 'react'
 import {
   DollarSign, Calendar, RefreshCw, Loader2, AlertCircle, X, Info,
   ArrowDownCircle, ArrowUpCircle, Wallet, CheckCircle2, AlertTriangle,
-  ChevronRight, ChevronDown, Download,
+  ChevronRight, ChevronDown,
 } from 'lucide-react'
 import { DashboardLayout } from '@/components/layout/DashboardLayout'
 import { reportsApi } from '../api-4d'
+import { DownloadPdfButton } from '../components/DownloadPdfButton'
 import {
   type CashFlowStatement, type CashFlowActivity, type CashFlowIndirectStatement, type CashFlowIndirectActivity,
   fmtMoney, fmtDate,
@@ -28,7 +29,6 @@ export default function FlujoEfectivoPage() {
   const [data, setData] = useState<CashFlowStatement | null>(null)
   const [ind, setInd] = useState<CashFlowIndirectStatement | null>(null)
   const [method, setMethod] = useState<'DIRECT' | 'INDIRECT'>('DIRECT')
-  const [pdfLoading, setPdfLoading] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [open, setOpen] = useState<Record<string, boolean>>({})
@@ -43,26 +43,6 @@ export default function FlujoEfectivoPage() {
       setError(e.message || 'Error al cargar')
     } finally {
       setLoading(false)
-    }
-  }
-
-  async function downloadPdf() {
-    setPdfLoading(true)
-    setError('')
-    try {
-      const blob = await reportsApi.cashFlowPdf(method, from, to)
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `flujo-efectivo-${method === 'DIRECT' ? 'directo' : 'indirecto'}-${from}_${to}.pdf`
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      URL.revokeObjectURL(url)
-    } catch (e: any) {
-      setError(e.message || 'No se pudo generar el PDF')
-    } finally {
-      setPdfLoading(false)
     }
   }
 
@@ -109,15 +89,12 @@ export default function FlujoEfectivoPage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <button
-              onClick={downloadPdf}
-              disabled={!view || pdfLoading}
-              title="Descarga el estado en PDF, con el período y el método que estás viendo"
-              className="flex items-center gap-2 px-3 py-2 rounded-lg bg-edge-subtle border border-edge text-sm text-ink-secondary hover:text-ink-primary hover:border-edge-strong disabled:opacity-50 transition-all"
-            >
-              {pdfLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-              Descargar PDF
-            </button>
+            <DownloadPdfButton
+              getPdf={() => reportsApi.cashFlowPdf(method, from, to)}
+              filename={`flujo-efectivo-${method === 'DIRECT' ? 'directo' : 'indirecto'}-${from}_${to}.pdf`}
+              disabled={!view}
+              onError={setError}
+            />
             <button
               onClick={load}
               disabled={loading}
