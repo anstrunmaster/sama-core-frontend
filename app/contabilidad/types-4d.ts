@@ -291,3 +291,24 @@ export interface MarginsReport {
   ledger: { income: number; cost_of_sales: number; income_diff: number; cost_diff: number; ok: boolean }
   warnings: { code: string; message: string }[]
 }
+
+export interface NoteBlock { key: string; label: string; text: string; editable: boolean; is_custom: boolean }
+export interface NoteRow { code: string; name: string; amount: number; bold?: boolean }
+export interface FinancialNote {
+  number: number
+  key: string
+  title: string
+  blocks: NoteBlock[]
+  rows: NoteRow[]
+  total: { label: string; amount: number } | null
+  warnings: string[]
+}
+export interface FinancialNotes {
+  as_of: string
+  period: { from: string; to: string }
+  company: { name: string; ruc: string }
+  balanced: boolean
+  notes: FinancialNote[]
+  warnings: { code: string; message: string }[]
+  editable_texts: { key: string; label: string; default: string }[]
+}

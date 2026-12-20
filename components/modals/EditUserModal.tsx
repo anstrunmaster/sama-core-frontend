@@ -65,6 +65,7 @@ const MODULE_GROUPS = [
       { label: 'Cambios Patrimonio', module: 'contabilidad.patrimonio' },
       { label: 'Comparativos', module: 'contabilidad.comparativos' },
       { label: 'Márgenes', module: 'contabilidad.margenes' },
+      { label: 'Notas a los EEFF', module: 'contabilidad.notas' },
       { label: 'Balanza',         module: 'contabilidad.balanza' },
     ],
   },

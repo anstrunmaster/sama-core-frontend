@@ -8,6 +8,7 @@ import type {
   IncomeComparative,
   BalanceComparative,
   MarginsReport,
+  FinancialNotes,
   IncomeStatement,
   TrialBalance,
 } from './types-4d'
@@ -88,6 +89,12 @@ export const reportsApi = {
     const q = qs.toString()
     return request(`/accounting/reports/margins${q ? `?${q}` : ''}`)
   },
+  notes: (asOf?: string): Promise<FinancialNotes> => {
+    const q = asOf ? `?as_of=${asOf}` : ''
+    return request(`/accounting/reports/notes${q}`)
+  },
+  saveNoteText: (key: string, text: string): Promise<{ key: string; is_custom: boolean; text: string }> =>
+    request(`/accounting/reports/notes/texts/${key}`, { method: 'PUT', body: JSON.stringify({ text }) }),
   trialBalance: (asOf?: string): Promise<TrialBalance> => {
     const q = asOf ? `?as_of=${asOf}` : ''
     return request(`/accounting/reports/trial-balance${q}`)
