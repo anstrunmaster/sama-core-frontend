@@ -155,11 +155,13 @@ export default function FlujoEfectivoPage() {
         <div className="flex gap-2.5 px-4 py-3 rounded-lg bg-blue-500/10 border border-blue-500/20 text-xs text-ink-secondary">
           <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <p>
-              <strong>Qué muestra:</strong> el dinero que realmente entró y salió de caja y bancos. Una venta a crédito
-              no aparece hasta que la cobras, y una compra a crédito no aparece hasta que la pagas.
-              Por eso es distinto del Estado de Resultados, que sí cuenta lo facturado.
-            </p>
+            {method === 'DIRECT' && (
+              <p>
+                <strong>Qué muestra:</strong> el dinero que realmente entró y salió de caja y bancos. Una venta a crédito
+                no aparece hasta que la cobras, y una compra a crédito no aparece hasta que la pagas.
+                Por eso es distinto del Estado de Resultados, que sí cuenta lo facturado.
+              </p>
+            )}
             {method === 'DIRECT' ? (
               <p>
                 <strong>De dónde sale:</strong> de los asientos contabilizados que tocan cuentas de caja o bancos.
