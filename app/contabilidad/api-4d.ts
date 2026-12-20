@@ -68,6 +68,25 @@ export const reportsApi = {
     const q = qs.toString()
     return request(`/accounting/reports/cash-flow${q ? `?${q}` : ''}`)
   },
+  /** PDF paginado del flujo de efectivo (lo genera el backend). Devuelve el blob para descargar. */
+  cashFlowPdf: async (method: 'DIRECT' | 'INDIRECT', from?: string, to?: string): Promise<Blob> => {
+    const qs = new URLSearchParams({ method })
+    if (from) qs.set('from', from)
+    if (to) qs.set('to', to)
+    const res = await fetch(`${API_URL}/accounting/reports/cash-flow/pdf?${qs}`, { credentials: 'include' })
+    if (res.status === 401) {
+      if (typeof window !== 'undefined') {
+        localStorage.clear()
+        window.location.href = '/login'
+      }
+      throw new Error('No autorizado')
+    }
+    if (!res.ok) {
+      const body = await res.json().catch(() => null)
+      throw new Error(body?.message || `No se pudo generar el PDF (error ${res.status})`)
+    }
+    return res.blob()
+  },
   cashFlowIndirect: (from?: string, to?: string): Promise<CashFlowIndirectStatement> => {
     const qs = new URLSearchParams()
     if (from) qs.set('from', from)

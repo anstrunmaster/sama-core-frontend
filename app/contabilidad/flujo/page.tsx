@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import {
   DollarSign, Calendar, RefreshCw, Loader2, AlertCircle, X, Info,
   ArrowDownCircle, ArrowUpCircle, Wallet, CheckCircle2, AlertTriangle,
-  ChevronRight, ChevronDown, Printer,
+  ChevronRight, ChevronDown, Download,
 } from 'lucide-react'
 import { DashboardLayout } from '@/components/layout/DashboardLayout'
 import { reportsApi } from '../api-4d'
@@ -28,6 +28,7 @@ export default function FlujoEfectivoPage() {
   const [data, setData] = useState<CashFlowStatement | null>(null)
   const [ind, setInd] = useState<CashFlowIndirectStatement | null>(null)
   const [method, setMethod] = useState<'DIRECT' | 'INDIRECT'>('DIRECT')
+  const [pdfLoading, setPdfLoading] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [open, setOpen] = useState<Record<string, boolean>>({})
@@ -42,6 +43,26 @@ export default function FlujoEfectivoPage() {
       setError(e.message || 'Error al cargar')
     } finally {
       setLoading(false)
+    }
+  }
+
+  async function downloadPdf() {
+    setPdfLoading(true)
+    setError('')
+    try {
+      const blob = await reportsApi.cashFlowPdf(method, from, to)
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `flujo-efectivo-${method === 'DIRECT' ? 'directo' : 'indirecto'}-${from}_${to}.pdf`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+    } catch (e: any) {
+      setError(e.message || 'No se pudo generar el PDF')
+    } finally {
+      setPdfLoading(false)
     }
   }
 
@@ -75,7 +96,7 @@ export default function FlujoEfectivoPage() {
       <div className="p-6 space-y-5">
 
         {/* Header */}
-        <div className="flex items-center justify-between print:hidden">
+        <div className="flex items-center justify-between">
           <div>
             <div className="flex items-center gap-2 mb-0.5">
               <DollarSign className="w-4 h-4 text-blue-600 dark:text-blue-400" />
@@ -89,14 +110,13 @@ export default function FlujoEfectivoPage() {
           </div>
           <div className="flex items-center gap-2">
             <button
-              onClick={() => window.print()}
-              disabled={!view}
-              title="Se abre el diálogo de impresión: elige «Guardar como PDF» como destino para descargarlo"
-
+              onClick={downloadPdf}
+              disabled={!view || pdfLoading}
+              title="Descarga el estado en PDF, con el período y el método que estás viendo"
               className="flex items-center gap-2 px-3 py-2 rounded-lg bg-edge-subtle border border-edge text-sm text-ink-secondary hover:text-ink-primary hover:border-edge-strong disabled:opacity-50 transition-all"
             >
-              <Printer className="w-3.5 h-3.5" />
-              Imprimir / PDF
+              {pdfLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+              Descargar PDF
             </button>
             <button
               onClick={load}
@@ -109,7 +129,7 @@ export default function FlujoEfectivoPage() {
         </div>
 
         {/* Método */}
-        <div className="flex items-center gap-1.5 print:hidden">
+        <div className="flex items-center gap-1.5">
           {([
             { key: 'DIRECT', label: 'Método directo' },
             { key: 'INDIRECT', label: 'Método indirecto' },
@@ -132,7 +152,7 @@ export default function FlujoEfectivoPage() {
         </div>
 
         {/* Ayuda */}
-        <div className="flex gap-2.5 px-4 py-3 rounded-lg bg-blue-500/10 border border-blue-500/20 text-xs text-ink-secondary print:hidden">
+        <div className="flex gap-2.5 px-4 py-3 rounded-lg bg-blue-500/10 border border-blue-500/20 text-xs text-ink-secondary">
           <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
           <div className="space-y-1">
             <p>
@@ -158,7 +178,7 @@ export default function FlujoEfectivoPage() {
         </div>
 
         {/* Filtros */}
-        <div className="card p-4 space-y-3 print:hidden">
+        <div className="card p-4 space-y-3">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
               <label className="text-[10px] uppercase tracking-widest text-ink-tertiary font-semibold mb-1.5 flex items-center gap-1">
@@ -194,7 +214,7 @@ export default function FlujoEfectivoPage() {
 
         {/* Error */}
         {error && (
-          <div className="flex items-center justify-between px-4 py-3 rounded-lg print:hidden bg-red-500/10 border border-red-500/20 text-sm text-red-600 dark:text-red-400">
+          <div className="flex items-center justify-between px-4 py-3 rounded-lg bg-red-500/10 border border-red-500/20 text-sm text-red-600 dark:text-red-400">
             <div className="flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
@@ -214,16 +234,9 @@ export default function FlujoEfectivoPage() {
 
         {view && (
           <>
-            {/* Encabezado solo para impresión / PDF */}
-            <div className="hidden print:block text-center mb-2">
-              <div className="text-sm font-bold">Estado de Flujo de Efectivo ({method === 'DIRECT' ? 'método directo' : 'método indirecto'})</div>
-              <div className="text-xs">Del {fmtDate(view.period.from)} al {fmtDate(view.period.to)}</div>
-              <div className="text-[11px]">(Expresado en dólares de los Estados Unidos de América)</div>
-            </div>
-
             {/* Advertencias */}
             {view.warnings.length > 0 && (
-              <div className="space-y-2 print:hidden">
+              <div className="space-y-2">
                 {view.warnings.map((w) => (
                   <div key={w.code} className="flex gap-2.5 px-4 py-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-xs text-amber-700 dark:text-amber-400">
                     <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
