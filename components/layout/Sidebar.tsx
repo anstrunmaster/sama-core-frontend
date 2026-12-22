@@ -2,6 +2,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useState, useEffect, useMemo } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import {
   LayoutDashboard, Users2, MonitorSmartphone, ScrollText,
   LogOut, Hexagon, Receipt, FileText, Warehouse, Package, BarChart2,
@@ -34,6 +35,7 @@ interface NavItem {
   icon:   React.ElementType
   module: string  // ← NUEVO slug identificador
   anyOf?: string[] // visible si el usuario tiene AL MENOS uno de estos módulos (ej. Personas)
+  section?: string // clave de un submenú del grupo (ver NavGroup.sections); sin clave = va directo en el grupo
 }
 
 interface NavGroup {
@@ -41,6 +43,7 @@ interface NavGroup {
   module?:     string  // ← NUEVO slug del grupo
   collapsible?: boolean
   defaultOpen?: boolean
+  sections?:   Array<{ key: string; label: string; icon: React.ElementType }> // submenús plegables dentro del grupo
   items:       NavItem[]
 }
 
@@ -91,20 +94,26 @@ const NAV_GROUPS: NavGroup[] = [
     module:      'contabilidad',
     collapsible: true,
     defaultOpen: false,
+    sections: [
+      { key: 'contables',   label: 'Reportes contables',   icon: BookText },
+      { key: 'financieros', label: 'Reportes financieros', icon: BarChart3 },
+    ],
     items: [
       { href: '/contabilidad/pendientes', label: 'Pendientes',        icon: Inbox,      module: 'contabilidad.pendientes' },
       { href: '/contabilidad/asientos',   label: 'Asientos',          icon: FileEdit,   module: 'contabilidad.asientos' },
-      { href: '/contabilidad/diario',     label: 'Libro Diario',      icon: BookText,   module: 'contabilidad.diario' },
-      { href: '/contabilidad/mayor',      label: 'Libro Mayor',       icon: Library,    module: 'contabilidad.mayor' },
       { href: '/contabilidad/cuentas',    label: 'Plan de Cuentas',   icon: BookOpen,   module: 'contabilidad.cuentas' },
-      { href: '/contabilidad/balance',    label: 'Balance General',   icon: Scale,      module: 'contabilidad.balance' },
-      { href: '/contabilidad/resultados', label: 'Est. Resultados',   icon: LineChart,  module: 'contabilidad.resultados' },
-      { href: '/contabilidad/flujo',    label: 'Flujo de Efectivo', icon: DollarSign, module: 'contabilidad.flujo' },
-      { href: '/contabilidad/patrimonio', label: 'Cambios Patrimonio', icon: Layers, module: 'contabilidad.patrimonio' },
-      { href: '/contabilidad/comparativos', label: 'Comparativos', icon: TrendingUp, module: 'contabilidad.comparativos' },
-      { href: '/contabilidad/margenes', label: 'Márgenes', icon: Tag, module: 'contabilidad.margenes' },
-      { href: '/contabilidad/notas', label: 'Notas a los EEFF', icon: FileText, module: 'contabilidad.notas' },
-      { href: '/contabilidad/balanza',    label: 'Balanza',           icon: ListChecks, module: 'contabilidad.balanza' },
+      // Reportes contables: los libros y la balanza (el detalle de los asientos)
+      { href: '/contabilidad/diario',     label: 'Libro Diario',      icon: BookText,   module: 'contabilidad.diario',   section: 'contables' },
+      { href: '/contabilidad/mayor',      label: 'Libro Mayor',       icon: Library,    module: 'contabilidad.mayor',    section: 'contables' },
+      { href: '/contabilidad/balanza',    label: 'Balanza',           icon: ListChecks, module: 'contabilidad.balanza',  section: 'contables' },
+      // Reportes financieros: estados financieros y su análisis
+      { href: '/contabilidad/balance',    label: 'Balance General',   icon: Scale,      module: 'contabilidad.balance',  section: 'financieros' },
+      { href: '/contabilidad/resultados', label: 'Est. Resultados',   icon: LineChart,  module: 'contabilidad.resultados', section: 'financieros' },
+      { href: '/contabilidad/flujo',      label: 'Flujo de Efectivo', icon: DollarSign, module: 'contabilidad.flujo',    section: 'financieros' },
+      { href: '/contabilidad/patrimonio', label: 'Cambios Patrimonio', icon: Layers,    module: 'contabilidad.patrimonio', section: 'financieros' },
+      { href: '/contabilidad/comparativos', label: 'Comparativos',    icon: TrendingUp, module: 'contabilidad.comparativos', section: 'financieros' },
+      { href: '/contabilidad/margenes',   label: 'Márgenes',          icon: Tag,        module: 'contabilidad.margenes', section: 'financieros' },
+      { href: '/contabilidad/notas',      label: 'Notas a los EEFF',  icon: FileText,   module: 'contabilidad.notas',    section: 'financieros' },
     ],
   },
   {
@@ -239,12 +248,28 @@ export function Sidebar() {
   const [obligationsOpen, setObligationsOpen] = useState(false)
   const [mounted, setMounted]                 = useState(false)
   const { data: permissions } = usePermissions()
+  const [openSections, setOpenSections]       = useState<Record<string, boolean>>({})
+
+  // Datos reales de la empresa (RUC y si está obligada a llevar contabilidad). El login no los trae.
+  const { data: tenantInfo } = useQuery({
+    queryKey: ['tenant-me-sidebar'],
+    queryFn: async (): Promise<{ ruc?: string; obligado_contabilidad?: boolean } | null> => {
+      const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://d16rb4jhhui7p6.cloudfront.net/api/v1'
+      const res = await fetch(`${API_URL}/tenants/me`, { credentials: 'include' })
+      if (!res.ok) return null
+      const json = await res.json()
+      const inner = json.data ?? json
+      return inner.data ?? inner
+    },
+    staleTime: 5 * 60 * 1000,
+  })
+  const isObligado = tenantInfo?.obligado_contabilidad
 
   // 9° dígito del RUC para calcular vencimientos
   const rucNinthDigit = useMemo(() => {
-    const ruc = user?.ruc ?? '0000000000001'
+    const ruc = tenantInfo?.ruc ?? user?.ruc ?? '0000000000001'
     return parseInt(ruc[8] ?? '0', 10)
-  }, [user?.ruc])
+  }, [tenantInfo?.ruc, user?.ruc])
 
   const deadlineDay = getDeadlineDay(rucNinthDigit)
 
@@ -343,6 +368,49 @@ const toggleGroup = (label: string) => {
 
   const isGroupCollapsed = (label: string) => collapsed[label] ?? true
 
+  // Submenús (Reportes contables / financieros): se abren solos si estás en una de sus páginas.
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('sidebar_open_sections')
+      if (saved) setOpenSections(JSON.parse(saved))
+    } catch {}
+  }, [])
+  useEffect(() => {
+    const active = NAV_GROUPS.flatMap(g => g.items).find(i => i.section && (path === i.href || path.startsWith(i.href + '/')))
+    if (active?.section) setOpenSections(prev => (prev[active.section!] ? prev : { ...prev, [active.section!]: true }))
+  }, [path])
+  const toggleSection = (key: string) => {
+    setOpenSections(prev => {
+      const next = { ...prev, [key]: !prev[key] }
+      try { localStorage.setItem('sidebar_open_sections', JSON.stringify(next)) } catch {}
+      return next
+    })
+  }
+
+  const renderItem = (item: NavItem, indent = false) => {
+    const Icon   = item.icon
+    const active = path === item.href || path.startsWith(item.href + '/')
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        className={cn(
+          'flex items-center gap-2.5 py-2 rounded-lg text-sm transition-all relative',
+          indent ? 'pl-7 pr-3' : 'px-3',
+          active
+            ? 'text-blue font-medium bg-blue/5'
+            : 'text-ink-secondary hover:text-ink-primary hover:bg-edge-subtle'
+        )}
+      >
+        {active && (
+          <span className="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-4 bg-blue rounded-full" />
+        )}
+        <Icon className={cn('w-4 h-4 shrink-0', active ? 'text-blue' : '')} />
+        {item.label}
+      </Link>
+    )
+  }
+
   return (
     <aside className="w-[224px] shrink-0 flex flex-col h-screen sticky top-0 bg-surface border-r border-edge-subtle">
 
@@ -395,7 +463,7 @@ const toggleGroup = (label: string) => {
       >
         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
         <span className="flex-1 text-left text-[10.5px] text-emerald-600 dark:text-emerald-400 font-medium">
-          Obligado a llevar contabilidad
+          {isObligado ? 'Obligado a llevar contabilidad' : 'Vencimientos del mes'}
         </span>
         <ChevronDown
           className={cn(
@@ -423,14 +491,14 @@ const toggleGroup = (label: string) => {
       )}
     </>
   ) : (
-    /* Resto de roles → solo pill informativo sin interacción */
-    <div className={cn(
+    /* Resto de roles → solo pill informativo sin interacción (se muestra cuando ya se conoce el dato real) */
+    isObligado === undefined ? null : <div className={cn(
       'flex items-center gap-2 px-2.5 py-[7px] rounded-lg',
       'bg-emerald-500/10 border border-emerald-500/20',
     )}>
       <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
       <span className="text-[10.5px] text-emerald-600 dark:text-emerald-400 font-medium">
-        Obligado a llevar contabilidad
+        {isObligado ? 'Obligado a llevar contabilidad' : 'No obligado a llevar contabilidad'}
       </span>
     </div>
   )}
@@ -485,27 +553,24 @@ const toggleGroup = (label: string) => {
       {/* Ítems — solo los visibles */}
       {(!group.collapsible || !isGroupCollapsed(group.label ?? '')) && (
         <div className="space-y-0.5 mb-3">
-          {visibleItems.map(item => {
-            const Icon    = item.icon
-            const active  = path === item.href || path.startsWith(item.href + '/')
+          {visibleItems.filter(i => !i.section).map(item => renderItem(item))}
+          {(group.sections ?? []).map(sec => {
+            const secItems = visibleItems.filter(i => i.section === sec.key)
+            if (secItems.length === 0) return null
+            const open = !!openSections[sec.key]
+            const SecIcon = sec.icon
             return (
-             <Link
-  key={item.href}
-  href={item.href}
-  className={cn(
-    'flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-all relative',
-    active
-      ? 'text-blue font-medium bg-blue/5'
-      : 'text-ink-secondary hover:text-ink-primary hover:bg-edge-subtle'
-  )}
->
-  {/* Indicador lateral izquierdo */}
-  {active && (
-    <span className="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-4 bg-blue rounded-full" />
-  )}
-  <Icon className={cn('w-4 h-4 shrink-0', active ? 'text-blue' : '')} />
-  {item.label}
-</Link>
+              <div key={sec.key}>
+                <button
+                  onClick={() => toggleSection(sec.key)}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-ink-secondary hover:text-ink-primary hover:bg-edge-subtle transition-all"
+                >
+                  <SecIcon className="w-4 h-4 shrink-0" />
+                  <span className="flex-1 text-left">{sec.label}</span>
+                  <ChevronDown className={cn('w-3 h-3 transition-transform', open ? '' : '-rotate-90')} />
+                </button>
+                {open && <div className="space-y-0.5 mt-0.5">{secItems.map(item => renderItem(item, true))}</div>}
+              </div>
             )
           })}
         </div>
