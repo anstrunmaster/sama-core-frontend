@@ -2,7 +2,7 @@
  * Cliente HTTP del módulo Anexos e Impuestos.
  */
 
-import type { OverviewResponse, Form104Response, TaxPeriod } from './types'
+import type { OverviewResponse, Form104Response, TaxPeriod, AtsPreview } from './types'
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ||
@@ -67,6 +67,10 @@ export const taxReportsApi = {
     }
     return res.blob()
   },
+
+  /** Matriz de revisión del ATS (antes de generar el XML). */
+  atsPreview: (period: TaxPeriod) =>
+    get<AtsPreview>('/tax-reports/ats/preview', period),
 
   form104: (period: TaxPeriod) =>
     get<Form104Response>('/tax-reports/form-104', period),

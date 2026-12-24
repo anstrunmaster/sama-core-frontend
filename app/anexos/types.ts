@@ -138,3 +138,27 @@ export function getPreviousPeriod(p: TaxPeriod): TaxPeriod {
 export function periodLabel(p: TaxPeriod): string {
   return `${MESES_ES[p.month - 1]} ${p.year}`
 }
+
+
+// ─── ATS: matriz de revisión previa ─────────────────────────────────
+export interface AtsCheck { level: 'error' | 'warning' | 'ok'; code: string; message: string }
+export interface AtsPreview {
+  period: { year: number; month: number }
+  tenant: { ruc: string; name: string }
+  ready: boolean
+  summary: {
+    facturas: number; notas_credito: number; compras: number; retenciones_emitidas: number
+    ventas_netas: number; iva_ventas_neto: number; bases_compras: number; iva_compras: number
+  }
+  ventas: Array<{
+    cliente: string; tipo_id: string; tipo_comprobante: string; tipo_label: string
+    comprobantes: number; base_0: number; base_gravada: number; no_objeto: number; iva: number; signo: 1 | -1
+  }>
+  compras: Array<{
+    proveedor: string; proveedor_nombre: string; tipo_label: string; documento: string
+    fecha_emision: string; sustento: string; base_0: number; base_gravada: number; no_objeto: number
+    exento: number; iva: number; retencion_renta: number; con_retencion_electronica: boolean
+  }>
+  reconciliation: Array<{ concept: string; ats: number; f104: number; diff: number; ok: boolean }>
+  checks: AtsCheck[]
+}
