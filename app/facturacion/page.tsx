@@ -18,34 +18,29 @@ export default function FacturacionPage() {
   const [success, setSuccess]     = useState(false)
 
 const checkCert = async () => {
-  // Si ya verificamos en esta sesión, usar ese resultado
-  const cached = sessionStorage.getItem('cert_ok')
-  if (cached !== null) {
-    setCertOk(cached === 'true')
-    setChecking(false)
-    return
-  }
-
+  // Sin caché de sesión: antes se guardaba 'cert_ok' en sessionStorage y, si una empresa con firma
+  // vencida lo dejaba en 'false', al iniciar sesión con OTRA empresa en la misma pestaña seguía
+  // saliendo "Certificado digital requerido". Se consulta siempre al backend (es una petición liviana).
+  try { sessionStorage.removeItem('cert_ok') } catch { /* sin storage */ }
   setChecking(true)
   try {
     const res  = await fetch(`${API_URL}/certificates/status`, {
       credentials: 'include',
     })
+    // Sesión caída o error del servidor: no es "sin certificado", no se bloquea la pantalla.
+    if (!res.ok) { setCertOk(true); return }
     const data = await res.json()
     const payload = data.data ?? data
     const cert = payload.certificate
 
     if (!cert) {
-      sessionStorage.setItem('cert_ok', 'true')
-      setCertOk(true)
+      // El backend respondió y no hay certificado activo
+      setCertOk(payload.hasActiveCertificate === true ? true : false)
       return
     }
 
-    const vigente = new Date(cert.valid_until) > new Date()
-    sessionStorage.setItem('cert_ok', String(vigente))
-    setCertOk(vigente)
+    setCertOk(new Date(cert.valid_until) > new Date())
   } catch {
-    sessionStorage.setItem('cert_ok', 'true')
     setCertOk(true)
   } finally {
     setChecking(false)
