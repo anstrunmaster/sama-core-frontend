@@ -37,6 +37,21 @@ interface Props {
  *  3. Confirmar fecha + referencia opcional
  *  4. Generar movimiento DEBIT + status PAID
  */
+/**
+ * Deja solo dígitos y un separador decimal (máx. 2 decimales) y limita el valor al saldo pendiente.
+ * Evita letras y montos absurdos que antes desbordaban el "saldo después".
+ */
+function sanitizeAmount(raw: string, max: number): string {
+  let v = raw.replace(',', '.').replace(/[^0-9.]/g, '')
+  const firstDot = v.indexOf('.')
+  if (firstDot >= 0) {
+    v = v.slice(0, firstDot + 1) + v.slice(firstDot + 1).replace(/\./g, '').slice(0, 2)
+  }
+  const n = parseFloat(v)
+  if (Number.isFinite(n) && n > max) return max.toFixed(2)
+  return v
+}
+
 export function PayPurchaseModal({ purchase, bankAccounts, onClose, onPaid }: Props) {
   // Caja primero, luego bancos; preselecciona la primera activa
   const sortedAccounts = useMemo(
@@ -78,7 +93,7 @@ export function PayPurchaseModal({ purchase, bankAccounts, onClose, onPaid }: Pr
 
   async function handlePay() {
     if (!selectedAccountId) {
-      setError('Seleccioná una cuenta bancaria')
+      setError('Selecciona una cuenta bancaria')
       return
     }
 
@@ -193,10 +208,10 @@ export function PayPurchaseModal({ purchase, bankAccounts, onClose, onPaid }: Pr
               <div className="card rounded-lg p-4 text-center">
                 <AlertCircle className="w-5 h-5 text-amber-500 mx-auto mb-2" />
                 <p className="text-xs text-ink-secondary">
-                  No tenés cuentas bancarias activas.
+                  No tienes cuentas bancarias activas.
                 </p>
                 <p className="text-[10px] text-ink-tertiary mt-1">
-                  Andá a Banco y agregá una para poder pagar.
+                  Ve a Banco y agrega una para poder pagar.
                 </p>
               </div>
             ) : (
@@ -206,7 +221,7 @@ export function PayPurchaseModal({ purchase, bankAccounts, onClose, onPaid }: Pr
                 className="field w-full text-sm"
                 disabled={paying}
               >
-                <option value="">— Seleccioná una cuenta —</option>
+                <option value="">— Selecciona una cuenta —</option>
                 {sortedAccounts.map((a) => (
                   <option key={a.id} value={a.id} disabled={a.is_active === false}>
                     {a.type === 'CASH' ? '💵 ' : ''}{a.name}
@@ -216,6 +231,13 @@ export function PayPurchaseModal({ purchase, bankAccounts, onClose, onPaid }: Pr
                   </option>
                 ))}
               </select>
+            )}
+
+            {bankAccounts.length > 0 && !bankAccounts.some((a) => a.type !== 'CASH') && (
+              <p className="mt-2 text-[11px] text-ink-tertiary">
+                Solo hay cuenta de efectivo. Para pagar por transferencia, cheque o tarjeta, crea una
+                cuenta bancaria en <strong>Banco</strong>.
+              </p>
             )}
 
             {/* Saldo de cuenta (si tenemos balance) */}
@@ -242,7 +264,7 @@ export function PayPurchaseModal({ purchase, bankAccounts, onClose, onPaid }: Pr
               <div className="mt-2 flex items-start gap-2 px-2.5 py-1.5 rounded-lg bg-red-500/5 border border-red-500/20 text-[11px] text-red-600 dark:text-red-400">
                 <AlertCircle className="w-3 h-3 mt-0.5 flex-shrink-0" />
                 <span>
-                  El saldo de la cuenta no alcanza para cubrir el pago. Podés continuar
+                  El saldo de la cuenta no alcanza para cubrir el pago. Puedes continuar
                   igual, pero la cuenta quedará en negativo.
                 </span>
               </div>
@@ -258,12 +280,14 @@ export function PayPurchaseModal({ purchase, bankAccounts, onClose, onPaid }: Pr
               <input
                 inputMode="decimal"
                 value={amountText}
-                onChange={(e) => setAmountText(e.target.value)}
+                onChange={(e) => setAmountText(sanitizeAmount(e.target.value, balance))}
+                onFocus={(e) => e.currentTarget.select()}
+                maxLength={12}
                 className="field w-full text-sm font-mono"
                 disabled={paying}
               />
               <p className="text-[10px] text-ink-tertiary mt-1">
-                {isPartial ? 'Abono parcial: quedará saldo pendiente.' : 'Pago total del saldo.'}
+                {amountText === '' || amount <= 0 ? 'Ingresa un monto mayor a cero.' : isPartial ? 'Abono parcial: quedará saldo pendiente.' : 'Pago total del saldo.'}
               </p>
             </div>
             <div>
@@ -293,7 +317,7 @@ export function PayPurchaseModal({ purchase, bankAccounts, onClose, onPaid }: Pr
               <span>
                 Pagos en efectivo mayores a USD {CASH_LIMIT_USD} deberían hacerse por el sistema
                 financiero para que el gasto sea deducible y el IVA utilizable como crédito.
-                Podés continuar; consultalo con tu contador.
+                Puedes continuar; consúltalo con tu contador.
               </span>
             </div>
           )}

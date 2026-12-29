@@ -146,10 +146,10 @@ export default function LibroMayorPage() {
           <div className="card py-16 text-center">
             <Library className="w-10 h-10 text-ink-ghost mx-auto mb-3" />
             <h3 className="text-base font-semibold text-ink-primary mb-1">
-              Seleccioná una cuenta
+              Selecciona una cuenta
             </h3>
             <p className="text-sm text-ink-tertiary">
-              Usá el selector de arriba para ver los movimientos de una cuenta
+              Usa el selector de arriba para ver los movimientos de una cuenta
             </p>
           </div>
         )}

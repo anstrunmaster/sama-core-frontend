@@ -339,7 +339,7 @@ const handleSeed = async () => {
           <div className="text-xs text-ink-secondary leading-relaxed">
             <strong className="text-ink-primary">¿Cómo funciona?</strong> Cada producto pertenece a una categoría.
             La categoría define automáticamente las cuentas contables que se afectan al comprar, vender o ajustar ese producto.
-            Configurá una vez y todos los productos heredan el comportamiento.
+            Configura una vez y todos los productos heredan el comportamiento.
           </div>
         </div>
 
@@ -574,7 +574,7 @@ const handleSeed = async () => {
                 {showAccounts && (
                   <div className="p-4 space-y-3 border-t border-edge-subtle">
                     <p className="text-[11px] text-ink-tertiary leading-relaxed">
-                      Seleccioná la cuenta contable para cada concepto. Los productos de esta categoría heredarán automáticamente estas cuentas.
+                      Selecciona la cuenta contable para cada concepto. Los productos de esta categoría heredarán automáticamente estas cuentas.
                     </p>
                     {ACCOUNT_FIELDS
                       .filter(f => form.category_type === 'INVENTORY' || !f.onlyInventory)

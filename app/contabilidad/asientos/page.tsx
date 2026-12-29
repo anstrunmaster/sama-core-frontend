@@ -202,8 +202,8 @@ export default function AsientosPage() {
             </h3>
             <p className="text-sm text-ink-tertiary mb-4">
               {search || statusFilter
-                ? 'Probá quitando los filtros'
-                : 'Creá tu primer asiento contable para empezar'}
+                ? 'Prueba quitando los filtros'
+                : 'Crea tu primer asiento contable para empezar'}
             </p>
             {!search && !statusFilter && (
               <Link

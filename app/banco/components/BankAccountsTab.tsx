@@ -120,7 +120,7 @@ export function BankAccountsTab({ refreshKey, onChange }: Props) {
             </div>
             <p className="text-sm font-medium text-ink-primary mb-1">No hay cuentas todavía</p>
             <p className="text-xs text-ink-tertiary mb-4">
-              Registrá tu primera cuenta para empezar a operar
+              Registra tu primera cuenta para empezar a operar
             </p>
             <button
               onClick={() => { setEditing(null); setModalOpen(true) }}

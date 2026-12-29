@@ -91,7 +91,7 @@ export default function NewWithholdingPage() {
 
   const fetchSuppliers = useCallback(async () => {
     try {
-      // Endpoint estándar de proveedores; si el path difiere ajustar acá.
+      // Endpoint estándar de proveedores; si el path difiere ajustar aquí.
       const res = await fetch(`${API_URL}/suppliers?limit=200`, {
         credentials: 'include',
       })
@@ -228,7 +228,7 @@ export default function NewWithholdingPage() {
             <div>
               <h1 className="text-lg font-bold text-ink-primary">Nueva retención</h1>
               <p className="text-sm text-ink-tertiary mt-0.5">
-                Se creará en borrador. Después podés firmarla y enviarla al SRI.
+                Se creará en borrador. Después puedes firmarla y enviarla al SRI.
               </p>
             </div>
           </div>
@@ -395,7 +395,7 @@ export default function NewWithholdingPage() {
 
           {lines.length === 0 ? (
             <p className="text-center text-sm text-ink-tertiary py-8">
-              Aún no hay líneas. Agregá una de Renta o IVA para empezar.
+              Aún no hay líneas. Agrega una de Renta o IVA para empezar.
             </p>
           ) : (
             <div className="space-y-3">

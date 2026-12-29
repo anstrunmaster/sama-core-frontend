@@ -346,7 +346,7 @@ export function JournalEntryForm({
             <div className="flex-1">
               <p className="text-sm font-semibold text-amber-700 dark:text-amber-400">
                 {totals.debit === 0 && totals.credit === 0
-                  ? 'Completá las líneas'
+                  ? 'Completa las líneas'
                   : 'Asiento desbalanceado'}
               </p>
               {totals.debit !== totals.credit && totals.debit + totals.credit > 0 && (

@@ -196,7 +196,7 @@ export default function OrganigramaPage() {
             <p className="py-10 text-center text-sm text-ink-tertiary">Cargando organigrama...</p>
           ) : tree.length === 0 ? (
             <p className="py-10 text-center text-sm text-ink-tertiary">
-              Aún no hay departamentos. Creá el primero para armar el organigrama.
+              Aún no hay departamentos. Crea el primero para armar el organigrama.
             </p>
           ) : (
             <div className="space-y-1">

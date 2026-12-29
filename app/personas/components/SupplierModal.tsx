@@ -153,8 +153,8 @@ export function SupplierModal({ supplier, onClose, onSaved }: Props) {
               </h2>
               <p className="text-[11px] text-ink-tertiary">
                 {isEdit
-                  ? 'Actualizá los datos del proveedor'
-                  : 'Completá los datos del proveedor para registrar compras'}
+                  ? 'Actualiza los datos del proveedor'
+                  : 'Completa los datos del proveedor para registrar compras'}
               </p>
             </div>
           </div>

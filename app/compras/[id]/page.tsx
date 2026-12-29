@@ -1215,7 +1215,7 @@ export default function PurchaseDetailPage() {
             <div className="text-[11px] text-ink-secondary leading-relaxed">
               <strong className="text-ink-primary">Compra contabilizada.</strong>{' '}
               Esta compra ya aparece en el ATS y Form 104 del período {fmtDate(purchase.issue_date)}.
-              Cuando le pagues al proveedor, usá el botón <strong>Pagar</strong> arriba —
+              Cuando le pagues al proveedor, usa el botón <strong>Pagar</strong> arriba —
               se generará automáticamente el movimiento bancario.
             </div>
           </div>
@@ -1226,7 +1226,7 @@ export default function PurchaseDetailPage() {
             <Info className="w-4 h-4 text-violet-500 mt-0.5 flex-shrink-0" />
             <div className="text-[11px] text-ink-secondary leading-relaxed">
               <strong className="text-violet-700 dark:text-violet-400">Pago parcial.</strong>{' '}
-              Cada abono genera su propio movimiento y asiento contable. Usá <strong>Pagar</strong> para
+              Cada abono genera su propio movimiento y asiento contable. Usa <strong>Pagar</strong> para
               registrar el siguiente abono; la compra pasa a Pagada cuando el saldo llega a cero.
             </div>
           </div>
@@ -1238,7 +1238,7 @@ export default function PurchaseDetailPage() {
             <CheckCircle2 className="w-4 h-4 text-emerald-500 mt-0.5 flex-shrink-0" />
             <div className="text-[11px] text-ink-secondary leading-relaxed">
               <strong className="text-emerald-700 dark:text-emerald-400">Compra pagada.</strong>{' '}
-              El movimiento bancario fue registrado. Podés verlo en Banco {'→'} Movimientos.
+              El movimiento bancario fue registrado. Puedes verlo en Banco {'→'} Movimientos.
             </div>
           </div>
         )}
@@ -1470,7 +1470,7 @@ function ConfirmModal({
  * Fetch lista de cuentas bancarias del tenant.
  *
  * Usa el mismo patrón de auth del resto del frontend (token en localStorage).
- * Si el endpoint de banco cambia, ajustar la URL acá.
+ * Si el endpoint de banco cambia, ajustar la URL aquí.
  */
 /**
  * Lista las cuentas y garantiza que exista la Caja General (idempotente en backend).

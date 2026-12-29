@@ -105,7 +105,7 @@ export function ReconcileMovementModal({ open, onClose, movement, onReconciled }
   const canSubmit = isDebit ? !!selectedPurchaseId : !!selectedId
 
   const handleReconcile = async () => {
-    if (!canSubmit) { setError(isDebit ? 'Elegí una compra' : 'Elegí una factura'); return }
+    if (!canSubmit) { setError(isDebit ? 'Elige una compra' : 'Elige una factura'); return }
     setSaving(true)
     setError('')
     try {
@@ -150,8 +150,8 @@ export function ReconcileMovementModal({ open, onClose, movement, onReconciled }
             </h2>
             <p className="text-xs text-ink-tertiary mt-0.5">
               {isDebit
-                ? 'Seleccioná la compra que pagaste con este egreso'
-                : 'Seleccioná la factura que corresponde a este ingreso'}
+                ? 'Selecciona la compra que pagaste con este egreso'
+                : 'Selecciona la factura que corresponde a este ingreso'}
             </p>
           </div>
           <button

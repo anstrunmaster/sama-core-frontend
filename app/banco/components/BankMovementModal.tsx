@@ -86,14 +86,14 @@ export function BankMovementModal({ open, onClose, accounts, onSaved }: Props) {
     e.preventDefault()
     setError('')
     if (!form.bank_account_id) {
-      setError('Elegí una cuenta'); return
+      setError('Elige una cuenta'); return
     }
     const amount = parseFloat(form.amount)
     if (!amount || amount <= 0) {
       setError('El monto debe ser mayor a 0'); return
     }
     if (!form.description.trim()) {
-      setError('Ingresá una descripción'); return
+      setError('Ingresa una descripción'); return
     }
     setSaving(true)
     try {
@@ -132,7 +132,7 @@ export function BankMovementModal({ open, onClose, accounts, onSaved }: Props) {
               Registrar movimiento
             </h2>
             <p className="text-xs text-ink-tertiary mt-0.5">
-              Ingresá manualmente un movimiento de tu extracto bancario
+              Ingresa manualmente un movimiento de tu extracto bancario
             </p>
           </div>
           <button
@@ -160,7 +160,7 @@ export function BankMovementModal({ open, onClose, accounts, onSaved }: Props) {
                 className="field"
                 required
               >
-                <option value="">Elegí una cuenta...</option>
+                <option value="">Elige una cuenta...</option>
                 {accounts.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name} — {a.bank_name} ({a.currency})

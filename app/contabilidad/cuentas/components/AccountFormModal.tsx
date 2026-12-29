@@ -185,7 +185,7 @@ export function AccountFormModal({ mode, account, parent, onClose, onSaved }: Pr
             <div className="flex items-start gap-2 px-3 py-2 rounded-lg bg-blue-muted/40 border border-blue/20 text-xs text-ink-secondary">
               <Info className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-blue" />
               <span>
-                Cuenta del plan estándar. Podés renombrarla o desactivarla pero no eliminarla.
+                Cuenta del plan estándar. Puedes renombrarla o desactivarla pero no eliminarla.
               </span>
             </div>
           )}
@@ -382,7 +382,7 @@ export function AccountFormModal({ mode, account, parent, onClose, onSaved }: Pr
             />
             <CheckRow
               label="Permite saldo negativo"
-              hint="Raro. Solo activá esto si la cuenta puede mostrar saldos en negativo (raro en Ecuador)."
+              hint="Raro. Solo activa esto si la cuenta puede mostrar saldos en negativo (raro en Ecuador)."
               checked={allowNegative}
               onChange={setAllowNegative}
               disabled={saving}

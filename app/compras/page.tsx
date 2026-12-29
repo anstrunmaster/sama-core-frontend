@@ -185,7 +185,7 @@ export default function ComprasPage() {
               <ShoppingCart className="w-10 h-10 text-ink-ghost mx-auto mb-3" />
               <p className="text-sm font-medium text-ink-primary mb-1">Sin compras registradas</p>
               <p className="text-xs text-ink-tertiary mb-4">
-                Comenzá cargando la primera factura de un proveedor
+                Comienza cargando la primera factura de un proveedor
               </p>
               <Link href="/compras/nueva" className="btn btn-primary inline-flex">
                 <Plus className="w-4 h-4" />

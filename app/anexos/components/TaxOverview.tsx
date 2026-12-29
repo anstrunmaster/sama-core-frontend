@@ -305,7 +305,7 @@ export function TaxOverview({ period }: Props) {
                       </div>
                       <p className="text-[11px] text-ink-tertiary mt-3 leading-relaxed">
                         Estas retenciones se calcularon y se descontaron del pago al proveedor.
-                        Para generar los comprobantes de retención electrónicos, esperá al
+                        Para generar los comprobantes de retención electrónicos, espera al
                         próximo release (Sprint B).
                       </p>
                     </div>

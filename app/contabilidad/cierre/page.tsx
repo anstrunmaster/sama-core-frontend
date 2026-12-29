@@ -308,7 +308,7 @@ export default function CierrePage() {
                 <ShieldAlert className="w-5 h-5 text-amber-600 dark:text-amber-400" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-ink-primary">¿Confirmás el cierre?</h3>
+                <h3 className="text-base font-bold text-ink-primary">¿Confirmas el cierre?</h3>
                 <p className="text-sm text-ink-tertiary mt-1">
                   Esta acción genera un asiento POSTED irreversible sin reversar.
                 </p>
@@ -337,7 +337,7 @@ export default function CierrePage() {
             </div>
 
             <p className="text-xs text-ink-tertiary leading-relaxed mb-5">
-              💡 Si encontrás un error después, podés <strong className="text-ink-secondary">reversar el asiento</strong>{' '}
+              💡 Si encuentras un error después, puedes <strong className="text-ink-secondary">reversar el asiento</strong>{' '}
               y volver a ejecutar el cierre.
             </p>
 

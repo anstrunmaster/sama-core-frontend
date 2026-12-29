@@ -117,7 +117,7 @@ export function RecommendationModal({ open, onClose, recommendation }: Props) {
           </div>
         )}
 
-        {/* Si NO hay NLG, el message va acá como detalle estándar */}
+        {/* Si NO hay NLG, el message va aquí como detalle estándar */}
         {!isEnriched && message && (
           <div>
             <h3 className="text-[10px] uppercase tracking-widest text-ink-tertiary font-medium mb-2">

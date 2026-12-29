@@ -39,7 +39,7 @@ export const MAPPING_LABELS: Record<AccountingMappingKey, { label: string; help:
   },
   PAYABLE: {
     label: 'Proveedores (Cuentas por pagar)',
-    help: 'Cuenta donde se acumula lo que le debés a proveedores (2.1.1)',
+    help: 'Cuenta donde se acumula lo que le debes a proveedores (2.1.1)',
     group: 'Cobros y pagos',
   },
   CASH: {
@@ -59,7 +59,7 @@ export const MAPPING_LABELS: Record<AccountingMappingKey, { label: string; help:
   },
   IVA_PAYABLE: {
     label: 'IVA por pagar',
-    help: 'IVA cobrado en facturas que tenés que pagar al SRI (2.1.5)',
+    help: 'IVA cobrado en facturas que tienes que pagar al SRI (2.1.5)',
     group: 'Ventas',
   },
   EXPENSE_DEFAULT: {
@@ -74,7 +74,7 @@ export const MAPPING_LABELS: Record<AccountingMappingKey, { label: string; help:
   },
   IVA_CREDIT: {
     label: 'IVA crédito tributario',
-    help: 'IVA que pagaste en compras y podés deducir (1.1.6)',
+    help: 'IVA que pagaste en compras y puedes deducir (1.1.6)',
     group: 'Compras',
   },
   WITHHOLDING_VAT_RECEIVED: {
@@ -89,13 +89,13 @@ export const MAPPING_LABELS: Record<AccountingMappingKey, { label: string; help:
   },
   WITHHOLDING_VAT_PAYABLE: {
     label: 'Retención IVA a pagar (a proveedores)',
-    help: 'Cuando vos le retenés IVA a un proveedor (2.1.7)',
-    group: 'Retenciones que hacés',
+    help: 'Cuando vos le retienes IVA a un proveedor (2.1.7)',
+    group: 'Retenciones que haces',
   },
   WITHHOLDING_INCOME_PAYABLE: {
     label: 'Retención IR a pagar (a proveedores)',
-    help: 'Cuando vos le retenés IR a un proveedor (2.1.7)',
-    group: 'Retenciones que hacés',
+    help: 'Cuando vos le retienes IR a un proveedor (2.1.7)',
+    group: 'Retenciones que haces',
   },
   CURRENT_YEAR_EARNINGS: {
     label: 'Utilidad del ejercicio en curso',

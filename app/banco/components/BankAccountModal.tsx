@@ -143,7 +143,7 @@ export function BankAccountModal({ open, onClose, account, onSaved }: Props) {
                 {isEdit ? 'Editar cuenta bancaria' : 'Nueva cuenta bancaria'}
               </h2>
               <p className="text-xs text-ink-tertiary mt-0.5">
-                {isEdit ? 'Actualizá los datos de la cuenta' : 'Registrá una cuenta para empezar a operar'}
+                {isEdit ? 'Actualiza los datos de la cuenta' : 'Registra una cuenta para empezar a operar'}
               </p>
             </div>
           </div>

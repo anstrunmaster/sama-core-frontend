@@ -108,7 +108,7 @@ export function ProveedoresTab() {
               Proveedores
             </h2>
             <p className="text-sm text-ink-tertiary mt-0.5">
-              Gestioná tus proveedores para compras y retenciones
+              Gestiona tus proveedores para compras y retenciones
             </p>
           </div>
           <button onClick={openCreate} className="btn btn-primary">
@@ -181,12 +181,12 @@ export function ProveedoresTab() {
               <p className="text-sm font-semibold text-ink-primary mb-1">
                 {search || filterType
                   ? 'No se encontraron proveedores'
-                  : 'Aún no tenés proveedores'}
+                  : 'Aún no tienes proveedores'}
               </p>
               <p className="text-xs text-ink-tertiary">
                 {search || filterType
-                  ? 'Probá con otros filtros'
-                  : 'Creá tu primer proveedor para empezar a registrar compras'}
+                  ? 'Prueba con otros filtros'
+                  : 'Crea tu primer proveedor para empezar a registrar compras'}
               </p>
               {!search && !filterType && (
                 <button onClick={openCreate} className="btn btn-primary mt-4">

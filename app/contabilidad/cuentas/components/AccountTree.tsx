@@ -36,7 +36,7 @@ export function AccountTree({
           <FolderOpen className="w-10 h-10 text-ink-ghost mx-auto mb-3" />
           <p className="text-sm text-ink-secondary">No hay cuentas en el plan</p>
           <p className="text-xs text-ink-tertiary mt-1">
-            Cargá el plan estándar Ecuador o creá una nueva cuenta
+            Carga el plan estándar Ecuador o crea una nueva cuenta
           </p>
         </div>
       ) : (

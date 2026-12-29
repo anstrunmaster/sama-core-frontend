@@ -67,9 +67,9 @@ export function AtsDownload({ period }: Props) {
               Anexo Transaccional Simplificado (ATS)
             </h2>
             <p className="text-sm text-ink-tertiary">
-              Revisá lo que se va a reportar de{' '}
+              Revisa lo que se va a reportar de{' '}
               <strong className="text-ink-primary">{periodLabel(period)}</strong> y, si todo está bien,
-              descargá el XML para el SRI. Incluye ventas, notas de crédito, compras y retenciones.
+              descarga el XML para el SRI. Incluye ventas, notas de crédito, compras y retenciones.
             </p>
           </div>
           <button onClick={load} className="btn btn-ghost" title="Volver a calcular">
@@ -256,7 +256,7 @@ export function AtsDownload({ period }: Props) {
               <Info className="w-4 h-4 text-blue mt-0.5 flex-shrink-0" />
               <div className="text-[11px] text-ink-secondary leading-relaxed space-y-1">
                 <p className="font-semibold text-ink-primary text-xs mb-1">Cómo presentarlo al SRI</p>
-                <p>1. Descargá el XML. 2. Cargalo en el programa ATS (DIMM) que publica el SRI en “Formularios e instructivos”, que lo valida. 3. Corregí lo que indique y enviá desde SRI en línea.</p>
+                <p>1. Descarga el XML. 2. Cargalo en el programa ATS (DIMM) que publica el SRI en “Formularios e instructivos”, que lo valida. 3. Corrige lo que indique y envía desde SRI en línea.</p>
                 <p>Se presenta mensualmente, a mes subsiguiente, según el noveno dígito del RUC. Los RIMPE presentan semestralmente.</p>
                 <p className="italic">No incluye exportaciones, pagos al exterior ni comprobantes anulados (el sistema corrige con notas de crédito).</p>
               </div>

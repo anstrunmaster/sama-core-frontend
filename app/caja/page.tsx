@@ -40,7 +40,7 @@ export default function CajaPage() {
           const body = await r.json().catch(() => null)
           const data = body?.data ?? body
           if (data?.reason === 'NO_LEDGER_ACCOUNT') {
-            setNote('Tu plan de cuentas no tiene la cuenta 1.01.01.01.01 (Caja General). Cargá el plan de cuentas o creá la caja desde Banco indicando su cuenta contable.')
+            setNote('Tu plan de cuentas no tiene la cuenta 1.01.01.01.01 (Caja General). Carga el plan de cuentas o crea la caja desde Banco indicando su cuenta contable.')
           }
           res = await bankApi.listAccounts({ limit: 200, is_active: true })
           list = (res.data || []).filter((a: BankAccount) => a.type === 'CASH')
@@ -83,7 +83,7 @@ export default function CajaPage() {
                 {money(c.current_balance)}
               </div>
               {Number(c.current_balance) < 0 && (
-                <p className="text-[11px] text-red-600 mt-1">Saldo negativo: revisá ingresos de efectivo pendientes de registrar.</p>
+                <p className="text-[11px] text-red-600 mt-1">Saldo negativo: revisa ingresos de efectivo pendientes de registrar.</p>
               )}
             </div>
           ))}

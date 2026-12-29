@@ -125,7 +125,7 @@ export function AccountPicker({ value, onChange, placeholder, disabled }: Props)
                     <FileText className="w-8 h-8 text-ink-ghost mx-auto mb-2" />
                     <p className="text-xs text-ink-tertiary">No hay cuentas que admitan movimientos</p>
                     <p className="text-[10px] text-ink-tertiary mt-1">
-                      Andá a Plan de Cuentas y creá cuentas hoja
+                      Ve a Plan de Cuentas y crea cuentas hoja
                     </p>
                   </>
                 ) : (
@@ -156,7 +156,7 @@ export function AccountPicker({ value, onChange, placeholder, disabled }: Props)
             )}
             {filtered.length > 100 && (
               <div className="px-3 py-2 text-[10px] text-ink-tertiary italic text-center border-t border-edge-subtle">
-                +{filtered.length - 100} resultados — refiná la búsqueda
+                +{filtered.length - 100} resultados — refina la búsqueda
               </div>
             )}
           </div>

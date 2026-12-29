@@ -19,7 +19,7 @@ interface Props {
  * Tab de Conciliación: lista SOLO movimientos pendientes (PENDING),
  * agrupados por cuenta, con CTAs directos para conciliar o ignorar.
  *
- * Es una vista "task-oriented" — el usuario llega acá cuando quiere
+ * Es una vista "task-oriented" — el usuario llega aquí cuando quiere
  * cerrar pendientes en bloque.
  */
 export function ReconciliationTab({ accounts, refreshKey, onChange }: Props) {
@@ -94,7 +94,7 @@ export function ReconciliationTab({ accounts, refreshKey, onChange }: Props) {
             </div>
             <p className="text-sm font-semibold text-ink-primary mb-1">Todo conciliado</p>
             <p className="text-xs text-ink-tertiary">
-              No tenés movimientos pendientes de conciliar
+              No tienes movimientos pendientes de conciliar
             </p>
           </div>
         ) : (

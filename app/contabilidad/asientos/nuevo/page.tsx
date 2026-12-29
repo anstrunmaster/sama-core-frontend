@@ -41,7 +41,7 @@ export default function NuevoAsientoPage() {
               Nuevo asiento contable
             </h1>
             <p className="text-sm text-ink-tertiary mt-0.5">
-              Se guardará como borrador. Después podés contabilizarlo.
+              Se guardará como borrador. Después puedes contabilizarlo.
             </p>
           </div>
         </div>

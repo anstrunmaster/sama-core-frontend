@@ -73,7 +73,7 @@ export default function PlanDeCuentasPage() {
     try {
       const result = await accountsApi.seed()
       if (result.skipped) {
-        setSeedMsg('Ya tenés un plan cargado. Si querés re-seedear, primero eliminá las cuentas.')
+        setSeedMsg('Ya tienes un plan cargado. Si quieres re-seedear, primero elimina las cuentas.')
       } else {
         setSeedMsg(`✓ Plan cargado: ${result.created} cuentas creadas.`)
         await loadAll()
@@ -288,11 +288,11 @@ export default function PlanDeCuentasPage() {
           <div className="card py-16 text-center">
             <Database className="w-10 h-10 text-ink-ghost mx-auto mb-3" />
             <h3 className="text-base font-semibold text-ink-primary mb-1">
-              Empezá tu plan de cuentas
+              Empieza tu plan de cuentas
             </h3>
             <p className="text-sm text-ink-tertiary mb-5 max-w-md mx-auto">
-              Cargá el plan de cuentas estándar de Ecuador NIIF (75 cuentas) o
-              creá las tuyas manualmente.
+              Carga el plan de cuentas estándar de Ecuador NIIF (75 cuentas) o
+              crea las tuyas manualmente.
             </p>
             <div className="flex items-center justify-center gap-2">
               <button

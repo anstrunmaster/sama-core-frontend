@@ -297,8 +297,8 @@ const saveEditLine = async () => {
             <p className="text-sm font-medium text-ink-primary mb-1">No hay movimientos</p>
             <p className="text-xs text-ink-tertiary">
               {accounts.length === 0
-                ? 'Primero registrá una cuenta bancaria'
-                : 'Agregá tu primer movimiento manualmente'}
+                ? 'Primero registra una cuenta bancaria'
+                : 'Agrega tu primer movimiento manualmente'}
             </p>
           </div>
         ) : (

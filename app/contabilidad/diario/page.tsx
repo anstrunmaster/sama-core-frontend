@@ -298,7 +298,7 @@ export default function LibroDiarioPage() {
               Sin asientos en el período
             </h3>
             <p className="text-sm text-ink-tertiary">
-              Probá ampliar el rango de fechas o limpiar los filtros
+              Prueba ampliar el rango de fechas o limpiar los filtros
             </p>
           </div>
         ) : (
