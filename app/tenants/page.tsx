@@ -280,7 +280,8 @@ export default function TenantsPage() {
   const saveBranch = async () => {
     setBranchError('')
     if (!branchForm.name.trim()) { setBranchError('El nombre es obligatorio'); return }
-    if (!branchForm.establishment.trim()) { setBranchError('El establecimiento es obligatorio'); return }
+    // El establecimiento solo se pide al CREAR (en edición el campo ni se muestra)
+    if (!editingBranch && !branchForm.establishment.trim()) { setBranchError('El establecimiento es obligatorio'); return }
 
     setBranchSaving(true)
     try {
@@ -291,7 +292,13 @@ export default function TenantsPage() {
         method,
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(branchForm),
+        // Al editar, el backend (UpdateBranchDto) solo acepta nombre, dirección, ciudad y teléfono:
+        // mandar establecimiento/punto/secuencial daría 400 "property ... should not exist".
+        body: JSON.stringify(
+          isEdit
+            ? { name: branchForm.name, address: branchForm.address, city: branchForm.city, phone: branchForm.phone }
+            : branchForm,
+        ),
       })
       const json = await res.json()
       if (!json.success) { setBranchError(json.message?.[0] ?? json.error ?? 'Error al guardar'); return }
