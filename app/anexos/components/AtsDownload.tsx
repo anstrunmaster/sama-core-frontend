@@ -256,7 +256,7 @@ export function AtsDownload({ period }: Props) {
               <Info className="w-4 h-4 text-blue mt-0.5 flex-shrink-0" />
               <div className="text-[11px] text-ink-secondary leading-relaxed space-y-1">
                 <p className="font-semibold text-ink-primary text-xs mb-1">Cómo presentarlo al SRI</p>
-                <p>1. Descarga el XML. 2. Cargalo en el programa ATS (DIMM) que publica el SRI en “Formularios e instructivos”, que lo valida. 3. Corrige lo que indique y envía desde SRI en línea.</p>
+                <p>1. Descarga el XML. 2. Cárgalo en el programa ATS (DIMM) que publica el SRI en “Formularios e instructivos”, que lo valida. 3. Corrige lo que indique y envía desde SRI en línea.</p>
                 <p>Se presenta mensualmente, a mes subsiguiente, según el noveno dígito del RUC. Los RIMPE presentan semestralmente.</p>
                 <p className="italic">No incluye exportaciones, pagos al exterior ni comprobantes anulados (el sistema corrige con notas de crédito).</p>
               </div>

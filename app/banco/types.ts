@@ -102,7 +102,7 @@ export const ACCOUNT_TYPE_LABELS: Record<BankAccountType, string> = {
   CHECKING: 'Cuenta corriente',
   SAVINGS: 'Ahorros',
   CREDIT: 'Crédito',
-  CASH: 'Caja chica',
+  CASH: 'Efectivo / Caja',
   OTHER: 'Otro',
 }
 
