@@ -15,6 +15,7 @@ import {
 const STATUS_COLORS: Record<PurchaseStatusT, string> = {
   DRAFT: '#F59E0B',
   REGISTERED: '#3B82F6',
+  PARTIAL: '#8B5CF6',
   PAID: '#10B981',
   ANNULLED: '#71717A',
 }
@@ -157,6 +158,7 @@ export default function ComprasPage() {
               <option value="">Todos los estados</option>
               <option value="DRAFT">Borradores</option>
               <option value="REGISTERED">Registradas</option>
+              <option value="PARTIAL">Pago parcial</option>
               <option value="PAID">Pagadas</option>
               <option value="ANNULLED">Anuladas</option>
             </select>

@@ -44,6 +44,7 @@ interface BankAccountLite {
   currency?: string | null
   current_balance?: string | number | null
   is_active?: boolean
+  type?: string
 }
 
 interface WarehouseLite {
@@ -186,8 +187,8 @@ export default function PurchaseDetailPage() {
 
   // Cargar cuentas bancarias cuando la compra está en REGISTERED (para habilitar Pagar)
   useEffect(() => {
-    if (!purchase || purchase.status !== 'REGISTERED') return
-    fetchBankAccounts()
+    if (!purchase || (purchase.status !== 'REGISTERED' && purchase.status !== 'PARTIAL')) return
+    fetchBankAccountsWithCash()
       .then(setBankAccounts)
       .catch(() => setBankAccounts([])) // si falla, modal mostrará "no hay cuentas"
   }, [purchase?.status])
@@ -345,10 +346,10 @@ export default function PurchaseDetailPage() {
 
   // Determinar acciones disponibles según estado
   const canRegister = purchase.status === 'DRAFT'
-  const canPay = purchase.status === 'REGISTERED'
+  const canPay = purchase.status === 'REGISTERED' || purchase.status === 'PARTIAL'
   const canAnnul = purchase.status === 'REGISTERED' || purchase.status === 'PAID'
   const canDelete = purchase.status === 'DRAFT'
-  const canIssueWithholding = purchase.status === 'REGISTERED' || purchase.status === 'PAID'
+  const canIssueWithholding = purchase.status === 'REGISTERED' || purchase.status === 'PARTIAL' || purchase.status === 'PAID'
 
   // Numerador del documento: 001-001-000000123
   const docNumber = `${purchase.establishment}-${purchase.emission_point}-${purchase.sequential}`
@@ -736,7 +737,7 @@ export default function PurchaseDetailPage() {
                 </p>
               </div>
               {!receiptSummary.every(l => l.is_complete) &&
-               (purchase?.status === 'REGISTERED' || purchase?.status === 'PAID') && (
+               (purchase?.status === 'REGISTERED' || purchase?.status === 'PARTIAL' || purchase?.status === 'PAID') && (
                 <button
                   onClick={() => setShowReceiptForm(!showReceiptForm)}
                   className="btn btn-primary text-sm"
@@ -1089,6 +1090,43 @@ export default function PurchaseDetailPage() {
             <p className="text-[11px] text-ink-tertiary mt-3 leading-relaxed">
               Es el monto a transferir al proveedor después de descontar las retenciones aplicadas.
             </p>
+            {parseFloat(purchase.paid_amount ?? '0') > 0 && (
+              <div className="mt-3 pt-3 border-t border-edge-subtle space-y-1 text-xs">
+                <div className="flex justify-between text-ink-secondary">
+                  <span>Abonado</span>
+                  <strong>{fmtMoney(purchase.paid_amount ?? '0')}</strong>
+                </div>
+                <div className="flex justify-between text-ink-primary">
+                  <span>Saldo pendiente</span>
+                  <strong>
+                    {fmtMoney(Math.max(0, parseFloat(purchase.net_payable) - parseFloat(purchase.paid_amount ?? '0')))}
+                  </strong>
+                </div>
+              </div>
+            )}
+            {(purchase.payments ?? []).length > 0 && (
+              <div className="mt-3 pt-3 border-t border-edge-subtle">
+                <div className="text-[10px] uppercase tracking-widest text-ink-secondary font-bold mb-2">
+                  Pagos registrados
+                </div>
+                <ul className="space-y-1.5">
+                  {(purchase.payments ?? []).map((pay) => (
+                    <li
+                      key={pay.id}
+                      className={`flex items-center justify-between text-[11px] ${
+                        pay.status === 'REVERSED' ? 'line-through text-ink-tertiary' : 'text-ink-secondary'
+                      }`}
+                    >
+                      <span>
+                        {fmtDate(pay.payment_date)} · {pay.bank_account?.name ?? 'Cuenta'} ·{' '}
+                        {PAYMENT_FORM_LABELS[pay.payment_form] ?? pay.payment_form}
+                      </span>
+                      <strong>{fmtMoney(pay.amount)}</strong>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         </div>
 
@@ -1179,6 +1217,17 @@ export default function PurchaseDetailPage() {
               Esta compra ya aparece en el ATS y Form 104 del período {fmtDate(purchase.issue_date)}.
               Cuando le pagues al proveedor, usá el botón <strong>Pagar</strong> arriba —
               se generará automáticamente el movimiento bancario.
+            </div>
+          </div>
+        )}
+
+        {purchase.status === 'PARTIAL' && (
+          <div className="card rounded-xl p-3 flex items-start gap-2 bg-violet-500/5 border-violet-500/20">
+            <Info className="w-4 h-4 text-violet-500 mt-0.5 flex-shrink-0" />
+            <div className="text-[11px] text-ink-secondary leading-relaxed">
+              <strong className="text-violet-700 dark:text-violet-400">Pago parcial.</strong>{' '}
+              Cada abono genera su propio movimiento y asiento contable. Usá <strong>Pagar</strong> para
+              registrar el siguiente abono; la compra pasa a Pagada cuando el saldo llega a cero.
             </div>
           </div>
         )}
@@ -1332,6 +1381,11 @@ function StatusPill({ status }: { status: Purchase['status'] }) {
       text: 'text-emerald-600 dark:text-emerald-400',
       label: PURCHASE_STATUS_LABELS.REGISTERED,
     },
+    PARTIAL: {
+      bg: 'bg-violet-500/10',
+      text: 'text-violet-600 dark:text-violet-400',
+      label: PURCHASE_STATUS_LABELS.PARTIAL,
+    },
     PAID: {
       bg: 'bg-blue-muted',
       text: 'text-blue',
@@ -1418,6 +1472,28 @@ function ConfirmModal({
  * Usa el mismo patrón de auth del resto del frontend (token en localStorage).
  * Si el endpoint de banco cambia, ajustar la URL acá.
  */
+/**
+ * Lista las cuentas y garantiza que exista la Caja General (idempotente en backend).
+ * Si no se puede crear (p. ej. plan de cuentas sin 1.01.01.01.01), se sigue con lo que haya.
+ */
+async function fetchBankAccountsWithCash(): Promise<BankAccountLite[]> {
+  const API_URL =
+    process.env.NEXT_PUBLIC_API_URL ||
+    'https://d16rb4jhhui7p6.cloudfront.net/api/v1'
+  let list = await fetchBankAccounts()
+  if (!list.some((a) => a.type === 'CASH')) {
+    try {
+      const r = await fetch(`${API_URL}/bank/accounts/ensure-cash`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+      })
+      if (r.ok) list = await fetchBankAccounts()
+    } catch { /* sin caja: solo cuentas bancarias */ }
+  }
+  return list
+}
+
 async function fetchBankAccounts(): Promise<BankAccountLite[]> {
   const API_URL =
     process.env.NEXT_PUBLIC_API_URL ||

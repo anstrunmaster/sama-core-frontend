@@ -102,12 +102,15 @@ export const purchasesApi = {
     id: string,
     data: {
       bank_account_id: string
+      amount?: number
+      payment_form?: string
+      idempotency_key?: string
       payment_date?: string
       reference?: string
       notes?: string
     },
   ) =>
-    request<{ purchase: Purchase; movement: any }>(
+    request<{ purchase: Purchase; payment: any }>(
       `/purchases/${id}/pay`,
       { method: 'POST', body: JSON.stringify(data) },
     ),

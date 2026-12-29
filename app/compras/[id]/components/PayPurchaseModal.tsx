@@ -1,11 +1,14 @@
 'use client'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   X, Banknote, Loader2, AlertCircle, Calendar, FileText, Wallet,
   CreditCard, CheckCircle2,
 } from 'lucide-react'
 import { purchasesApi, fmtMoney } from '../../api'
-import type { Purchase } from '../../types'
+import { PAYMENT_FORM_LABELS, type Purchase } from '../../types'
+
+const CASH_LIMIT_USD = 500
+const BANK_FORMS = ['20', '19', '16', '17'] as const
 
 interface BankAccountLite {
   id: string
@@ -15,6 +18,7 @@ interface BankAccountLite {
   currency?: string | null
   current_balance?: string | number | null
   is_active?: boolean
+  type?: string
 }
 
 interface Props {
@@ -34,9 +38,21 @@ interface Props {
  *  4. Generar movimiento DEBIT + status PAID
  */
 export function PayPurchaseModal({ purchase, bankAccounts, onClose, onPaid }: Props) {
-  const [selectedAccountId, setSelectedAccountId] = useState<string>(
-    bankAccounts.find((a) => a.is_active !== false)?.id ?? '',
+  // Caja primero, luego bancos; preselecciona la primera activa
+  const sortedAccounts = useMemo(
+    () => [...bankAccounts].sort((a, b) => Number(b.type === 'CASH') - Number(a.type === 'CASH')),
+    [bankAccounts],
   )
+  const [selectedAccountId, setSelectedAccountId] = useState<string>(
+    sortedAccounts.find((a) => a.is_active !== false)?.id ?? '',
+  )
+  // Una clave por apertura del modal: un doble clic no duplica el abono
+  const [idempotencyKey] = useState<string>(() => crypto.randomUUID())
+  const netTotal = parseFloat(purchase.net_payable) || 0
+  const alreadyPaid = parseFloat(purchase.paid_amount ?? '0') || 0
+  const balance = Math.max(0, Math.round((netTotal - alreadyPaid) * 100) / 100)
+  const [amountText, setAmountText] = useState<string>(balance.toFixed(2))
+  const [bankForm, setBankForm] = useState<string>('20')
   const [paymentDate, setPaymentDate] = useState<string>(
     new Date().toISOString().slice(0, 10),
   )
@@ -46,7 +62,12 @@ export function PayPurchaseModal({ purchase, bankAccounts, onClose, onPaid }: Pr
   const [paying, setPaying] = useState(false)
   const [error, setError] = useState('')
 
-  const netPayable = parseFloat(purchase.net_payable) || 0
+  const amount = Math.round((parseFloat(amountText.replace(',', '.')) || 0) * 100) / 100
+  const netPayable = amount
+  const isCash = bankAccounts.find((a) => a.id === selectedAccountId)?.type === 'CASH'
+  const amountInvalid = amount <= 0 || amount > balance + 0.005
+  const isPartial = !amountInvalid && amount < balance - 0.005
+  const cashOverLimit = isCash && amount > CASH_LIMIT_USD
   const selectedAccount = bankAccounts.find((a) => a.id === selectedAccountId)
   const accountBalance =
     selectedAccount?.current_balance !== undefined && selectedAccount?.current_balance !== null
@@ -61,12 +82,20 @@ export function PayPurchaseModal({ purchase, bankAccounts, onClose, onPaid }: Pr
       return
     }
 
+    if (amountInvalid) {
+      setError(`El monto debe estar entre 0.01 y ${fmtMoney(balance)}`)
+      return
+    }
+
     setPaying(true)
     setError('')
 
     try {
       const result: any = await purchasesApi.pay(purchase.id, {
         bank_account_id: selectedAccountId,
+        amount,
+        payment_form: isCash ? '01' : bankForm,
+        idempotency_key: idempotencyKey,
         payment_date: paymentDate,
         reference: reference.trim() || undefined,
         notes: notes.trim() || undefined,
@@ -101,7 +130,7 @@ export function PayPurchaseModal({ purchase, bankAccounts, onClose, onPaid }: Pr
                 Pagar compra
               </h2>
               <p className="text-[11px] text-ink-tertiary">
-                Genera el movimiento bancario y cambia el status a PAGADA
+                Cada pago genera su movimiento y asiento; la compra queda Pagada al saldar
               </p>
             </div>
           </div>
@@ -133,11 +162,16 @@ export function PayPurchaseModal({ purchase, bankAccounts, onClose, onPaid }: Pr
               </div>
               <div className="text-right">
                 <div className="text-[10px] uppercase tracking-widest text-ink-tertiary font-bold mb-1">
-                  Neto a pagar
+                  {alreadyPaid > 0 ? 'Saldo pendiente' : 'Neto a pagar'}
                 </div>
                 <div className="text-xl font-bold text-blue">
-                  {fmtMoney(netPayable)}
+                  {fmtMoney(balance)}
                 </div>
+                {alreadyPaid > 0 && (
+                  <div className="text-[10px] text-ink-tertiary">
+                    Abonado {fmtMoney(alreadyPaid)} de {fmtMoney(netTotal)}
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -153,7 +187,7 @@ export function PayPurchaseModal({ purchase, bankAccounts, onClose, onPaid }: Pr
           <div>
             <label className="text-[11px] text-ink-secondary font-medium mb-1.5 flex items-center gap-1.5">
               <Wallet className="w-3 h-3" />
-              Cuenta bancaria *
+              Pagar desde (caja o banco) *
             </label>
             {bankAccounts.length === 0 ? (
               <div className="card rounded-lg p-4 text-center">
@@ -173,11 +207,11 @@ export function PayPurchaseModal({ purchase, bankAccounts, onClose, onPaid }: Pr
                 disabled={paying}
               >
                 <option value="">— Seleccioná una cuenta —</option>
-                {bankAccounts.map((a) => (
+                {sortedAccounts.map((a) => (
                   <option key={a.id} value={a.id} disabled={a.is_active === false}>
-                    {a.name}
-                    {a.bank_name ? ` · ${a.bank_name}` : ''}
-                    {a.account_number ? ` (${a.account_number.slice(-4)})` : ''}
+                    {a.type === 'CASH' ? '💵 ' : ''}{a.name}
+                    {a.type !== 'CASH' && a.bank_name ? ` · ${a.bank_name}` : ''}
+                    {a.type !== 'CASH' && a.account_number ? ` (${a.account_number.slice(-4)})` : ''}
                     {a.is_active === false ? ' [inactiva]' : ''}
                   </option>
                 ))}
@@ -214,6 +248,55 @@ export function PayPurchaseModal({ purchase, bankAccounts, onClose, onPaid }: Pr
               </div>
             )}
           </div>
+
+          {/* Monto y forma de pago */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="text-[11px] text-ink-secondary font-medium mb-1.5 block">
+                Monto a pagar *
+              </label>
+              <input
+                inputMode="decimal"
+                value={amountText}
+                onChange={(e) => setAmountText(e.target.value)}
+                className="field w-full text-sm font-mono"
+                disabled={paying}
+              />
+              <p className="text-[10px] text-ink-tertiary mt-1">
+                {isPartial ? 'Abono parcial: quedará saldo pendiente.' : 'Pago total del saldo.'}
+              </p>
+            </div>
+            <div>
+              <label className="text-[11px] text-ink-secondary font-medium mb-1.5 block">
+                Forma de pago (SRI)
+              </label>
+              {isCash ? (
+                <div className="field w-full text-sm opacity-80">{PAYMENT_FORM_LABELS['01']}</div>
+              ) : (
+                <select
+                  value={bankForm}
+                  onChange={(e) => setBankForm(e.target.value)}
+                  className="field w-full text-sm"
+                  disabled={paying}
+                >
+                  {BANK_FORMS.map((f) => (
+                    <option key={f} value={f}>{PAYMENT_FORM_LABELS[f]}</option>
+                  ))}
+                </select>
+              )}
+            </div>
+          </div>
+
+          {cashOverLimit && (
+            <div className="flex items-start gap-2 px-2.5 py-1.5 rounded-lg bg-amber-500/5 border border-amber-500/20 text-[11px] text-amber-700 dark:text-amber-400">
+              <AlertCircle className="w-3 h-3 mt-0.5 flex-shrink-0" />
+              <span>
+                Pagos en efectivo mayores a USD {CASH_LIMIT_USD} deberían hacerse por el sistema
+                financiero para que el gasto sea deducible y el IVA utilizable como crédito.
+                Podés continuar; consultalo con tu contador.
+              </span>
+            </div>
+          )}
 
           {/* Fecha y referencia */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -276,7 +359,7 @@ export function PayPurchaseModal({ purchase, bankAccounts, onClose, onPaid }: Pr
           <button
             onClick={handlePay}
             type="button"
-            disabled={paying || !selectedAccountId || bankAccounts.length === 0}
+            disabled={paying || !selectedAccountId || bankAccounts.length === 0 || amountInvalid}
             className="btn btn-primary"
           >
             {paying ? (
@@ -284,7 +367,7 @@ export function PayPurchaseModal({ purchase, bankAccounts, onClose, onPaid }: Pr
             ) : (
               <CheckCircle2 className="w-4 h-4" />
             )}
-            Confirmar pago de {fmtMoney(netPayable)}
+            {isPartial ? 'Registrar abono de' : 'Confirmar pago de'} {fmtMoney(amount)}
           </button>
         </div>
       </div>

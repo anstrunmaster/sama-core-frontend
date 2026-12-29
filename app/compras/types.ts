@@ -4,7 +4,7 @@
 
 export type SupplierTypeT = 'PERSONA_NATURAL' | 'SOCIEDAD' | 'EXTRANJERO' | 'CONSUMIDOR_FINAL'
 export type PurchaseDocumentTypeT = 'FACTURA' | 'NOTA_VENTA' | 'LIQUIDACION_COMPRA' | 'REEMBOLSO_GASTOS'
-export type PurchaseStatusT = 'DRAFT' | 'REGISTERED' | 'PAID' | 'ANNULLED'
+export type PurchaseStatusT = 'DRAFT' | 'REGISTERED' | 'PARTIAL' | 'PAID' | 'ANNULLED'
 export type RetentionTypeT = 'RENTA' | 'IVA'
 
 export interface Supplier {
@@ -80,6 +80,8 @@ export interface Purchase {
   retention_renta_total: string
   retention_iva_total: string
   net_payable: string
+  paid_amount?: string
+  payments?: PurchasePaymentT[]
   status: PurchaseStatusT
   payment_form: string | null
   notes: string | null
@@ -167,6 +169,17 @@ export const SUPPLIER_TYPE_LABELS: Record<SupplierTypeT, string> = {
   CONSUMIDOR_FINAL: 'Consumidor Final',
 }
 
+export interface PurchasePaymentT {
+  id: string
+  amount: string
+  payment_date: string
+  payment_form: string
+  reference: string | null
+  notes: string | null
+  status: 'ACTIVE' | 'REVERSED'
+  bank_account?: { id: string; name: string; type: string } | null
+}
+
 export const DOCUMENT_TYPE_LABELS: Record<PurchaseDocumentTypeT, string> = {
   FACTURA: 'Factura',
   NOTA_VENTA: 'Nota de Venta',
@@ -177,6 +190,7 @@ export const DOCUMENT_TYPE_LABELS: Record<PurchaseDocumentTypeT, string> = {
 export const PURCHASE_STATUS_LABELS: Record<PurchaseStatusT, string> = {
   DRAFT: 'Borrador',
   REGISTERED: 'Registrada',
+  PARTIAL: 'Pago parcial',
   PAID: 'Pagada',
   ANNULLED: 'Anulada',
 }

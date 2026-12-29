@@ -20,6 +20,8 @@ interface Props {
   accounts: BankAccount[]
   refreshKey: number
   onChange: () => void
+  /** Cuenta preseleccionada en el filtro (la vista Caja fija la caja). */
+  defaultAccountId?: string
 }
 
 interface JournalLine {
@@ -53,12 +55,12 @@ const STATUS_COLORS: Record<BankMovementStatus, string> = {
   IGNORED: '#71717A',
 }
 
-export function BankMovementsTab({ accounts, refreshKey, onChange }: Props) {
+export function BankMovementsTab({ accounts, refreshKey, onChange, defaultAccountId }: Props) {
   const [movements, setMovements] = useState<BankMovement[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  const [filterAccount, setFilterAccount] = useState<string>('')
+  const [filterAccount, setFilterAccount] = useState<string>(defaultAccountId ?? '')
   const [filterStatus, setFilterStatus] = useState<string>('')
   const [search, setSearch] = useState('')
 

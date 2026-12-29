@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import {
   LayoutDashboard, Users2, MonitorSmartphone, ScrollText,
   LogOut, Hexagon, Receipt, FileText, Warehouse, Package, BarChart2,
-  Users, Banknote, BarChart3, FileBadge, ShoppingCart, Building2,
+  Users, Banknote, Wallet, BarChart3, FileBadge, ShoppingCart, Building2,
   BookOpen, FileEdit, BookText, Library, Inbox, Settings, Scale,
   LineChart, Lock, ChevronDown,FilePlus,FileX,FileSearch,Briefcase,ListChecks,DollarSign,Tag, TrendingUp, TrendingDown,
   Fingerprint,
@@ -123,6 +123,7 @@ const NAV_GROUPS: NavGroup[] = [
     defaultOpen: false,
     items: [
       { href: '/banco',    label: 'Banco',             icon: Banknote,      module: 'finanzas.banco' },
+      { href: '/caja',     label: 'Caja',              icon: Wallet,        module: 'finanzas.banco' },
       { href: '/cxc',      label: 'Cuentas por Cobrar', icon: TrendingUp,    module: 'finanzas.cxc' },
       { href: '/cxp',      label: 'Cuentas por Pagar',  icon: TrendingDown,  module: 'finanzas.cxp' },
       { href: '/reportes', label: 'Reportes',           icon: BarChart3,     module: 'finanzas.reportes' },
