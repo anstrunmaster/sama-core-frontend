@@ -20,6 +20,10 @@ function num(v: any): number {
 
 function fmtDate(iso: string | null): string {
   if (!iso) return '—'
+  // Fechas de solo día (issue_date, support_doc_date...) llegan como "2026-12-29" o
+  // "2026-12-29T00:00:00.000Z": se leen tal cual; si no, new Date() en hora local las mostraba 1 día antes.
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:T00:00:00(?:\.0+)?Z)?$/.exec(iso)
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`
   const d = new Date(iso)
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
 }
