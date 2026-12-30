@@ -544,15 +544,26 @@ export default function PurchaseDetailPage() {
                       </div>
                     </div>
                   )}
-                  {purchase.payment_form && (
-                    <div className="flex items-center gap-2">
-                      <Banknote className="w-3.5 h-3.5 text-ink-tertiary flex-shrink-0" />
-                      <dt className="text-ink-tertiary">Forma de pago:</dt>
-                      <dd className="text-ink-primary font-medium">
-                        {PAYMENT_FORM_LABELS[purchase.payment_form] ?? purchase.payment_form}
-                      </dd>
-                    </div>
-                  )}
+                  {(() => {
+                    // Con pagos registrados se muestran las formas realmente usadas (lo que va al ATS);
+                    // sin pagos, la forma declarada en el documento.
+                    const used = Array.from(new Set(
+                      (purchase.payments ?? []).filter((x) => x.status === 'ACTIVE').map((x) => x.payment_form),
+                    ))
+                    const forms = used.length > 0 ? used : purchase.payment_form ? [purchase.payment_form] : []
+                    if (forms.length === 0) return null
+                    return (
+                      <div className="flex items-center gap-2">
+                        <Banknote className="w-3.5 h-3.5 text-ink-tertiary flex-shrink-0" />
+                        <dt className="text-ink-tertiary">
+                          {used.length > 0 ? 'Formas de pago usadas:' : 'Forma de pago declarada:'}
+                        </dt>
+                        <dd className="text-ink-primary font-medium">
+                          {forms.map((f) => PAYMENT_FORM_LABELS[f] ?? f).join(', ')}
+                        </dd>
+                      </div>
+                    )
+                  })()}
                 </dl>
               </div>
             </div>
