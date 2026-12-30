@@ -51,8 +51,8 @@ export function Form104View({ period }: Props) {
 
   if (!data) return null
 
-  const saldoFavor = data.casilleros['699']?.value ?? 0
-  const ivaAPagar = data.casilleros['609']?.value ?? 0
+  const saldoFavor = data.casilleros['602']?.value ?? 0
+  const ivaAPagar = data.casilleros['601']?.value ?? 0
   const isCreditPosition = saldoFavor > 0
 
   return (
@@ -100,10 +100,9 @@ export function Form104View({ period }: Props) {
       <FormSection title="Ventas y operaciones gravadas">
         <CasilleroRow code="401" data={data.casilleros['401']} />
         <CasilleroRow code="403" data={data.casilleros['403']} />
-        <CasilleroRow code="409" data={data.casilleros['409']} />
-        <CasilleroRow code="411" data={data.casilleros['411']} />
-        <CasilleroRow code="413" data={data.casilleros['413']} />
-        <CasilleroRow code="415" data={data.casilleros['415']} />
+        <CasilleroRow code="407" data={data.casilleros['407']} />
+        <CasilleroRow code="408" data={data.casilleros['408']} />
+        <CasilleroRow code="431" data={data.casilleros['431']} />
         <CasilleroRow code="429" data={data.casilleros['429']} subtotal />
       </FormSection>
 
@@ -132,10 +131,9 @@ export function Form104View({ period }: Props) {
       >
         <CasilleroRow code="500" data={data.casilleros['500']} />
         <CasilleroRow code="507" data={data.casilleros['507']} />
-        <CasilleroRow code="511" data={data.casilleros['511']} />
-        <CasilleroRow code="513" data={data.casilleros['513']} />
         <CasilleroRow code="521" data={data.casilleros['521']} highlight />
-        <CasilleroRow code="531" data={data.casilleros['531']} subtotal />
+        <CasilleroRow code="531" data={data.casilleros['531']} />
+        <CasilleroRow code="532" data={data.casilleros['532']} />
       </FormSection>
 
       {/* Detalle por tarifa - COMPRAS */}
@@ -152,11 +150,11 @@ export function Form104View({ period }: Props) {
 
       {/* Casilleros — RESULTADO */}
       <FormSection title="Resultado de la declaración">
-        <CasilleroRow code="601" data={data.casilleros['601']} subtotal />
-        <CasilleroRow code="605" data={data.casilleros['605']} />
-        {!isCreditPosition && <CasilleroRow code="609" data={data.casilleros['609']} highlight />}
+        <CasilleroRow code="499" data={data.casilleros['499']} subtotal />
+        <CasilleroRow code="564" data={data.casilleros['564']} />
+        {!isCreditPosition && <CasilleroRow code="601" data={data.casilleros['601']} highlight />}
         {isCreditPosition && (
-          <CasilleroRow code="699" data={data.casilleros['699']} highlight variant="success" />
+          <CasilleroRow code="602" data={data.casilleros['602']} highlight variant="success" />
         )}
       </FormSection>
 
