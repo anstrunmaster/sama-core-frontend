@@ -160,6 +160,18 @@ export function Form104View({ period }: Props) {
         )}
       </FormSection>
 
+      {/* Casilleros — AGENTE DE RETENCIÓN DEL IVA (solo si hubo retenciones en el período) */}
+      {(data.casilleros['799']?.value ?? 0) > 0 && (
+        <FormSection title="Agente de retención del IVA">
+          {['721', '723', '725', '727', '729', '731'].map((c) =>
+            (data.casilleros[c]?.value ?? 0) > 0 ? (
+              <CasilleroRow key={c} code={c} data={data.casilleros[c]} />
+            ) : null,
+          )}
+          <CasilleroRow code="799" data={data.casilleros['799']} subtotal />
+        </FormSection>
+      )}
+
       {/* Notas */}
       <div className="card rounded-xl p-4 bg-blue-muted border-blue/20">
         <div className="flex items-start gap-2">
