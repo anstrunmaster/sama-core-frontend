@@ -109,7 +109,7 @@ export function Form103View({ period }: Props) {
         {data.rows.length === 0 ? (
           <div className="py-16 text-center">
             <p className="text-sm text-ink-tertiary">Sin retenciones en la fuente para este período</p>
-            <p className="text-xs text-ink-ghost mt-1">Las retenciones se generan al registrar compras con retenciones de tipo Renta</p>
+            <p className="text-xs text-ink-ghost mt-1">Aparecen las retenciones de Renta de comprobantes autorizados por el SRI en el mes y las registradas en compras sin comprobante</p>
           </div>
         ) : (
           <table className="w-full">
