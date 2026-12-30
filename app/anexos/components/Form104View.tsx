@@ -98,17 +98,19 @@ export function Form104View({ period }: Props) {
 
       {/* Casilleros — VENTAS */}
       <FormSection title="Ventas y operaciones gravadas">
-        <CasilleroRow code="401" data={data.casilleros['401']} />
-        <CasilleroRow code="403" data={data.casilleros['403']} />
-        <CasilleroRow code="407" data={data.casilleros['407']} />
-        <CasilleroRow code="408" data={data.casilleros['408']} />
-        <CasilleroRow code="431" data={data.casilleros['431']} />
-        <CasilleroRow code="429" data={data.casilleros['429']} subtotal />
+        {['401', '411', '403', '413', '407', '417', '408', '418', '431', '441'].map((c) => (
+          <CasilleroRow key={c} code={c} data={data.casilleros[c]} />
+        ))}
+        <CasilleroRow code="409" data={data.casilleros['409']} subtotal />
+        <CasilleroRow code="419" data={data.casilleros['419']} subtotal />
       </FormSection>
 
       {/* Casilleros — IVA */}
       <FormSection title="Impuesto causado en ventas">
-        <CasilleroRow code="421" data={data.casilleros['421']} highlight />
+        <CasilleroRow code="421" data={data.casilleros['421']} />
+        <CasilleroRow code="429" data={data.casilleros['429']} highlight />
+        <CasilleroRow code="482" data={data.casilleros['482']} />
+        <CasilleroRow code="484" data={data.casilleros['484']} />
       </FormSection>
 
       {/* Detalle por tarifa - VENTAS */}
@@ -129,11 +131,13 @@ export function Form104View({ period }: Props) {
         icon={ShoppingCart}
         empty={(data.purchase_count ?? 0) === 0}
       >
-        <CasilleroRow code="500" data={data.casilleros['500']} />
-        <CasilleroRow code="507" data={data.casilleros['507']} />
-        <CasilleroRow code="521" data={data.casilleros['521']} highlight />
-        <CasilleroRow code="531" data={data.casilleros['531']} />
-        <CasilleroRow code="532" data={data.casilleros['532']} />
+        {['500', '510'].map((c) => (
+          <CasilleroRow key={c} code={c} data={data.casilleros[c]} />
+        ))}
+        <CasilleroRow code="520" data={data.casilleros['520']} highlight />
+        {['507', '517', '531', '541', '532', '542'].map((c) => (
+          <CasilleroRow key={c} code={c} data={data.casilleros[c]} />
+        ))}
       </FormSection>
 
       {/* Detalle por tarifa - COMPRAS */}
@@ -152,6 +156,7 @@ export function Form104View({ period }: Props) {
       <FormSection title="Resultado de la declaración">
         <CasilleroRow code="499" data={data.casilleros['499']} subtotal />
         <CasilleroRow code="564" data={data.casilleros['564']} />
+        {(data.casilleros['565']?.value ?? 0) > 0 && <CasilleroRow code="565" data={data.casilleros['565']} />}
         {!isCreditPosition && <CasilleroRow code="601" data={data.casilleros['601']} highlight />}
         {isCreditPosition && (
           <CasilleroRow code="602" data={data.casilleros['602']} highlight variant="success" />
